@@ -1,0 +1,252 @@
+class AppDictionary {
+  static const Map<String, Map<String, String>> translations = {
+    'salonLabel': {
+      'hy': 'Սրահ',
+      'en': 'Salon',
+      'ru': 'Салон',
+    },
+    'specialistLabel': {
+      'hy': 'Մասնագետ',
+      'en': 'Specialist',
+      'ru': 'Мастер',
+    },
+    'hello': {
+      'hy': 'Ողջույն',
+      'en': 'Hello',
+      'ru': 'Привет',
+    },
+    'searchPlaceholder': {
+      'hy': 'Որոնել ըստ անուն ազգանվան...',
+      'en': 'Search by first or last name...',
+      'ru': 'Поиск по имени и фамилии...',
+    },
+    'searchHint': {
+      'hy': 'Որոնել ըստ անուն ազգանվան...',
+      'en': 'Search by first or last name...',
+      'ru': 'Поиск по имени и фамилии...',
+    },
+    'searchEmpty': {
+      'hy': 'Ոչինչ չի գտնվել',
+      'en': 'No results found',
+      'ru': 'Ничего не найдено',
+    },
+    'viewAll': {
+      'hy': 'Տեսնել բոլորը',
+      'en': 'View all',
+      'ru': 'Смотреть все',
+    },
+    'seeAll': {
+      'hy': 'Տեսնել բոլորը',
+      'en': 'View all',
+      'ru': 'Смотреть все',
+    },
+    'topSalons': {
+      'hy': 'Լավագույն Սրահներ',
+      'en': 'Top Salons',
+      'ru': 'Лучшие Салоны',
+    },
+    'topSpecialists': {
+      'hy': 'Լավագույն Մասնագետներ',
+      'en': 'Top Specialists',
+      'ru': 'Лучшие Специалисты',
+    },
+    'headerTitle': {
+      'hy': 'Սրահներն ու Մասնագետներին',
+      'en': 'Salons & Specialists',
+      'ru': 'Салоны и Специалисты',
+    },
+    'headerSubtitle': {
+      'hy': 'Բացահայտեք Լավագույն',
+      'en': 'Discover the Best',
+      'ru': 'Откройте для себя лучшее',
+    },
+    'all': {
+      'hy': 'Բոլորը',
+      'en': 'All',
+      'ru': 'Все',
+    },
+    'navHome': {
+      'hy': 'Գլխավոր',
+      'en': 'Home',
+      'ru': 'Главная',
+    },
+    'navSalons': {
+      'hy': 'Սրահներ',
+      'en': 'Salons',
+      'ru': 'Салоны',
+    },
+    'navSpecialists': {
+      'hy': 'Վարպետներ',
+      'en': 'Specialists',
+      'ru': 'Мастера',
+    },
+    'navBookings': {
+      'hy': 'Գրանցումներ',
+      'en': 'Bookings',
+      'ru': 'Записи',
+    },
+    'navProfile': {
+      'hy': 'Պրոֆիլ',
+      'en': 'Profile',
+      'ru': 'Профиль',
+    },
+    'book': {
+      'hy': 'Ամրագրել',
+      'en': 'Book',
+      'ru': 'Запись',
+    },
+    'address': {
+      'hy': 'Հասցե',
+      'en': 'Address',
+      'ru': 'Адрес',
+    },
+    'phone': {
+      'hy': 'Հեռախոս',
+      'en': 'Phone',
+      'ru': 'Телефон',
+    },
+    'email': {
+      'hy': 'Էլ․ փոստ',
+      'en': 'Email',
+      'ru': 'Эл. почта',
+    },
+    'owner': {
+      'hy': 'Տեր / Ղեկավար',
+      'en': 'Owner / Manager',
+      'ru': 'Владелец / Директор',
+    },
+    'description': {
+      'hy': 'Նկարագրություն',
+      'en': 'Description',
+      'ru': 'Описание',
+    },
+    'bookSalonBtn': {
+      'hy': 'ԱՄՐԱԳՐԵԼ ՍՐԱՀՈՒՄ',
+      'en': 'BOOK AT SALON',
+      'ru': 'ЗАПИСАТЬСЯ В САЛОН',
+    },
+    'bookSpecialistBtn': {
+      'hy': 'ԱՄՐԱԳՐԵԼ ՄԱՍՆԱԳԵՏԻՆ',
+      'en': 'BOOK SPECIALIST',
+      'ru': 'ЗАПИСАТЬСЯ К МАСТԵՐՈՒ',
+    },
+    'category': {
+      'hy': 'Կատեգորիա',
+      'en': 'Category',
+      'ru': 'Категория',
+    },
+    'salon': {
+      'hy': 'Սրահ',
+      'en': 'Salon',
+      'ru': 'Салон',
+    },
+    'experience': {
+      'hy': 'Փորձ',
+      'en': 'Experience',
+      'ru': 'Опыт',
+    },
+    'workingHours': {
+      'hy': 'Աշխատանքային ժամեր',
+      'en': 'Working Hours',
+      'ru': 'Часы работы',
+    },
+    'noSalons': {
+      'hy': 'Սրահներ չեն գտնվել',
+      'en': 'No salons found',
+      'ru': 'Салоны не найдены',
+    },
+    'noSalonsFound': {
+      'hy': 'Սրահներ չեն գտնվել',
+      'en': 'No salons found',
+      'ru': 'Салоны не найдены',
+    },
+    'noSpecialists': {
+      'hy': 'Մասնագետներ չեն գտնվել',
+      'en': 'No specialists found',
+      'ru': 'Специалисты не найдены',
+    },
+    'noSpecialistsFound': {
+      'hy': 'Մասնագետներ չեն գտնվել',
+      'en': 'No specialists found',
+      'ru': 'Специалисты не найдены',
+    },
+    'years': {
+      'hy': 'տարի',
+      'en': 'years',
+      'ru': 'лет',
+    },
+  };
+
+  static String translate(String key, String langCode) {
+    if (key.trim().isEmpty) return key;
+    final trimmedKey = key.trim();
+
+    if (translations.containsKey(trimmedKey)) {
+      final langMap = translations[trimmedKey]!;
+      return langMap[langCode] ?? langMap['hy'] ?? key;
+    }
+
+    for (final k in translations.keys) {
+      if (k.toLowerCase() == trimmedKey.toLowerCase()) {
+        final langMap = translations[k]!;
+        return langMap[langCode] ?? langMap['hy'] ?? key;
+      }
+    }
+
+    return key;
+  }
+
+  static String localizeWorkingHours(String? rawHours, String langCode) {
+    if (rawHours == null || rawHours.trim().isEmpty) return '—';
+    String text = rawHours.trim();
+
+    final Map<String, Map<String, String>> dayReplacements = {
+      // Days of the week & abbreviations in Armenian
+      'Երկուշաբթի': {'hy': 'Երկուշաբթի', 'en': 'Monday', 'ru': 'Понедельник'},
+      'Երեքշաբթի': {'hy': 'Երեքշաբթի', 'en': 'Tuesday', 'ru': 'Вторник'},
+      'Չորեքշաբթի': {'hy': 'Չորեքշաբթի', 'en': 'Wednesday', 'ru': 'Среда'},
+      'Հինգշաբթի': {'hy': 'Հինգշաբթի', 'en': 'Thursday', 'ru': 'Четверг'},
+      'Ուրբաթ': {'hy': 'Ուրբաթ', 'en': 'Friday', 'ru': 'Пятница'},
+      'Շաբաթ': {'hy': 'Շաբաթ', 'en': 'Saturday', 'ru': 'Суббота'},
+      'Կիրակի': {'hy': 'Կիրակի', 'en': 'Sunday', 'ru': 'Воскресенье'},
+
+      'Երկ': {'hy': 'Երկ', 'en': 'Mon', 'ru': 'Пн'},
+      'Երեք': {'hy': 'Երեք', 'en': 'Tue', 'ru': 'Вт'},
+      'Չոր': {'hy': 'Չոր', 'en': 'Wed', 'ru': 'Ср'},
+      'Հնգ': {'hy': 'Հնգ', 'en': 'Thu', 'ru': 'Чт'},
+      'Ուրբ': {'hy': 'Ուրբ', 'en': 'Fri', 'ru': 'Пт'},
+      'Շբթ': {'hy': 'Շբթ', 'en': 'Sat', 'ru': 'Сб'},
+      'Կիր': {'hy': 'Կիր', 'en': 'Sun', 'ru': 'Вс'},
+
+      'Ամեն օր': {'hy': 'Ամեն օր', 'en': 'Every day', 'ru': 'Каждый день'},
+
+      // Days in English
+      'Monday': {'hy': 'Երկուշաբթի', 'en': 'Monday', 'ru': 'Понедельник'},
+      'Tuesday': {'hy': 'Երեքշաբթի', 'en': 'Tuesday', 'ru': 'Вторник'},
+      'Wednesday': {'hy': 'Չորեքշաբթի', 'en': 'Wednesday', 'ru': 'Среда'},
+      'Thursday': {'hy': 'Հինգշաբթի', 'en': 'Thursday', 'ru': 'Четверг'},
+      'Friday': {'hy': 'Ուրբաթ', 'en': 'Friday', 'ru': 'Пятница'},
+      'Saturday': {'hy': 'Շաբաթ', 'en': 'Saturday', 'ru': 'Суббота'},
+      'Sunday': {'hy': 'Կիրակի', 'en': 'Sunday', 'ru': 'Воскресенье'},
+
+      'Mon': {'hy': 'Երկ', 'en': 'Mon', 'ru': 'Пн'},
+      'Tue': {'hy': 'Երեք', 'en': 'Tue', 'ru': 'Вт'},
+      'Wed': {'hy': 'Չոր', 'en': 'Wed', 'ru': 'Ср'},
+      'Thu': {'hy': 'Հնգ', 'en': 'Thu', 'ru': 'Чт'},
+      'Fri': {'hy': 'Ուրբ', 'en': 'Fri', 'ru': 'Пт'},
+      'Sat': {'hy': 'Շբթ', 'en': 'Sat', 'ru': 'Сб'},
+      'Sun': {'hy': 'Կիր', 'en': 'Sun', 'ru': 'Вс'},
+
+      'Every day': {'hy': 'Ամեն օր', 'en': 'Every day', 'ru': 'Каждый день'},
+    };
+
+    dayReplacements.forEach((key, map) {
+      if (text.contains(key)) {
+        final replacement = map[langCode] ?? map['hy'] ?? key;
+        text = text.replaceAll(key, replacement);
+      }
+    });
+
+    return text;
+  }
+}
