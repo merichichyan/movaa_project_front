@@ -50,6 +50,66 @@ class AppDictionary {
       'en': 'Top Specialists',
       'ru': 'Лучшие Специалисты',
     },
+    'allSalons': {
+      'hy': 'Սրահներ',
+      'en': 'Salons',
+      'ru': 'Салоны',
+    },
+    'allSpecialists': {
+      'hy': 'Մասնագետներ',
+      'en': 'Specialists',
+      'ru': 'Специалисты',
+    },
+    'tabServices': {
+      'hy': 'Ծառայություններ',
+      'en': 'Services',
+      'ru': 'Услуги',
+    },
+    'tabAbout': {
+      'hy': 'Մեր մասին',
+      'en': 'About',
+      'ru': 'О нас',
+    },
+    'tabReviews': {
+      'hy': 'Կարծիքներ',
+      'en': 'Reviews',
+      'ru': 'Отзывы',
+    },
+    'tabStaff': {
+      'hy': 'Աշխատակիցներ',
+      'en': 'Staff',
+      'ru': 'Сотрудники',
+    },
+    'bookAppointment': {
+      'hy': 'Ամրագրել այցելություն',
+      'en': 'Book Appointment',
+      'ru': 'Записаться',
+    },
+    'selectService': {
+      'hy': 'Ընտրել ծառայությունը',
+      'en': 'Select Service',
+      'ru': 'Выберите услугу',
+    },
+    'selectDate': {
+      'hy': 'Ընտրել օրը',
+      'en': 'Select Date',
+      'ru': 'Выберите дату',
+    },
+    'selectTime': {
+      'hy': 'Ընտրել ժամը',
+      'en': 'Select Time',
+      'ru': 'Выберите время',
+    },
+    'continueBtn': {
+      'hy': 'Շարունակել',
+      'en': 'Continue',
+      'ru': 'Продолжить',
+    },
+    'bookingSuccess': {
+      'hy': 'Գրանցումը հաջողությամբ կատարվեց',
+      'en': 'Booking successfully created',
+      'ru': 'Запись успешно создана',
+    },
     'headerTitle': {
       'hy': 'Սրահներն ու Մասնագետներին',
       'en': 'Salons & Specialists',
