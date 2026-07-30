@@ -189,7 +189,7 @@ class _LoginPageContentState extends State<_LoginPageContent> {
         } else if (state is LoginPageError) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(state.message),
+              content: Text(l10n.get(state.message)),
               backgroundColor: AppColors.error,
               behavior: SnackBarBehavior.floating,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),

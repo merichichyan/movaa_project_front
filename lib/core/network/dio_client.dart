@@ -111,7 +111,16 @@ class DioClient {
 
     final response = error.response;
     if (response != null) {
-      final message = response.data?['message']?.toString() ??
+      if (response.statusCode == 401) {
+        return const ServerException('invalidCredentials', 401);
+      }
+
+      String? serverMessage;
+      if (response.data is Map) {
+        serverMessage = response.data['message']?.toString();
+      }
+
+      final message = serverMessage ??
           response.statusMessage ??
           'Server Error (${response.statusCode})';
       return ServerException(message, response.statusCode);

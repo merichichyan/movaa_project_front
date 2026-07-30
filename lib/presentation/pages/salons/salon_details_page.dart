@@ -8,6 +8,7 @@ import '../../widgets/salon_staff_card.dart';
 import '../../../core/di/injection_container.dart';
 import '../../../features/home/domain/usecases/get_specialists_usecase.dart';
 import '../../../features/home/domain/entities/specialist_entity.dart';
+import '../../../core/services/favorites_service.dart';
 
 class SalonDetailsPage extends StatefulWidget {
   final Map<String, dynamic> salon;
@@ -23,7 +24,6 @@ class SalonDetailsPage extends StatefulWidget {
 
 class _SalonDetailsPageState extends State<SalonDetailsPage> with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  bool _isFavorite = false;
 
   String get _currentLang => LanguageController.instance.currentLanguage.code;
 
@@ -262,23 +262,29 @@ class _SalonDetailsPageState extends State<SalonDetailsPage> with SingleTickerPr
                             ),
                           ),
 
-                          // Top-Right Floating Action: Heart Favorite Button
-                          Positioned(
-                            top: 14,
-                            right: 14,
-                            child: CircleAvatar(
-                              backgroundColor: Colors.white,
-                              radius: 20,
-                              child: IconButton(
-                                icon: Icon(
-                                  _isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                                  color: _isFavorite ? Colors.red : AppColors.textPrimary,
-                                  size: 18,
-                                ),
-                                onPressed: () => setState(() => _isFavorite = !_isFavorite),
-                              ),
-                            ),
-                          ),
+                           // Top-Right Floating Action: Heart Favorite Button
+                           Positioned(
+                             top: 14,
+                             right: 14,
+                             child: CircleAvatar(
+                               backgroundColor: Colors.white,
+                               radius: 20,
+                               child: AnimatedBuilder(
+                                 animation: FavoritesService.instance,
+                                 builder: (context, _) {
+                                   final isFav = FavoritesService.instance.isSalonFavorite(widget.salon['id'].toString());
+                                   return IconButton(
+                                     icon: Icon(
+                                       isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                                       color: isFav ? Colors.red : AppColors.textPrimary,
+                                       size: 18,
+                                     ),
+                                     onPressed: () => FavoritesService.instance.toggleSalonFavorite(widget.salon['id'].toString()),
+                                   );
+                                 },
+                               ),
+                             ),
+                           ),
                         ],
                       ),
                     ),

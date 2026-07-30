@@ -116,6 +116,7 @@ class AppLocalizations {
       'weSentCodeTo': 'Մենք ուղարկել ենք 6-անիշ կոդը',
       'resendCodeIn': 'Կրկին ուղարկել',
       'verify': 'Հաստատել',
+      'invalidCredentials': 'Մուտքանունը կամ գաղտնաբառը սխալ է',
     },
     'en': {
       'appName': 'MOVAA',
@@ -172,6 +173,7 @@ class AppLocalizations {
       'weSentCodeTo': 'We sent a 6-digit code to',
       'resendCodeIn': 'Resend code in',
       'verify': 'Verify',
+      'invalidCredentials': 'Invalid phone number or password',
     },
     'ru': {
       'appName': 'MOVAA',
@@ -228,6 +230,7 @@ class AppLocalizations {
       'weSentCodeTo': 'Мы отправили 6-значный код на',
       'resendCodeIn': 'Отправить код повторно',
       'verify': 'Подтвердить',
+      'invalidCredentials': 'Неверный номер телефона или пароль',
     },
   };
 

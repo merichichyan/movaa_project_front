@@ -6,6 +6,7 @@ import '../../../core/l10n/app_dictionary.dart';
 import '../../../core/l10n/language_controller.dart';
 import '../../../core/l10n/language_model.dart';
 import '../../../core/services/auth_token_service.dart';
+import '../../../core/services/favorites_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../login/login_page.dart';
 import '../salons/salon_details_page.dart';
@@ -45,6 +46,7 @@ class _HomePageContentState extends State<_HomePageContent> {
   }
 
   void _loadUserData() async {
+    await FavoritesService.instance.loadUserFavorites();
     final userData = await AuthTokenService.getUserData();
     if (mounted && userData != null) {
       final name = userData['fullName'] ?? userData['name'] ?? userData['phone'];
@@ -595,416 +597,431 @@ class _HomePageContentState extends State<_HomePageContent> {
         final filteredSalons = _getFilteredSalons(salons, categories, loadedState.selectedCategoryIndex, loadedState.searchQuery);
         final filteredSpecialists = _getFilteredSpecialists(specialists, categories, loadedState.selectedCategoryIndex, loadedState.searchQuery);
 
-        return Scaffold(
-          backgroundColor: const Color(0xFFFAFAFC),
-          body: LayoutBuilder(
-            builder: (context, constraints) {
-              final width = constraints.maxWidth;
-              final isMobile = width < 600;
-              final isTablet = width >= 600 && width < 1024;
-              final isDesktop = width >= 1024;
+        return AnimatedBuilder(
+          animation: FavoritesService.instance,
+          builder: (context, _) {
+            return Scaffold(
+              backgroundColor: const Color(0xFFFAFAFC),
+              body: LayoutBuilder(
+                builder: (context, constraints) {
+                  final width = constraints.maxWidth;
+                  final isMobile = width < 600;
+                  final isTablet = width >= 600 && width < 1024;
+                  final isDesktop = width >= 1024;
 
-              return SafeArea(
-                child: RefreshIndicator(
-                  onRefresh: () => context.read<HomePageCubit>().fetchHomeData(),
-                  color: AppColors.primary,
-                  child: CustomScrollView(
-                    slivers: [
-                      // FULL WIDTH PURPLE HEADER WITH SUBTITLE, TITLE, AND EMBEDDED SEARCH INPUT
-                      SliverToBoxAdapter(
-                        child: Container(
-                          width: double.infinity,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFF5337B7),
-                            borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
-                          ),
-                          padding: EdgeInsets.fromLTRB(
-                            isDesktop ? 36 : 20,
-                            isDesktop ? 20 : 16,
-                            isDesktop ? 36 : 20,
-                            24,
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              // Top Bar: Language Switcher
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  Widget bodyWidget;
+                  if (loadedState.currentNavIndex == 0) {
+                    bodyWidget = RefreshIndicator(
+                      onRefresh: () => context.read<HomePageCubit>().fetchHomeData(),
+                      color: AppColors.primary,
+                      child: CustomScrollView(
+                        slivers: [
+                          // FULL WIDTH PURPLE HEADER WITH SUBTITLE, TITLE, AND EMBEDDED SEARCH INPUT
+                          SliverToBoxAdapter(
+                            child: Container(
+                              width: double.infinity,
+                              decoration: const BoxDecoration(
+                                color: Color(0xFF5337B7),
+                                borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+                              ),
+                              padding: EdgeInsets.fromLTRB(
+                                isDesktop ? 36 : 20,
+                                isDesktop ? 20 : 16,
+                                isDesktop ? 36 : 20,
+                                24,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text(
-                                    'movaa',
-                                    style: TextStyle(
+                                  // Top Bar: Language Switcher
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      const Text(
+                                        'movaa',
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 24,
+                                          fontWeight: FontWeight.w900,
+                                          letterSpacing: -0.6,
+                                        ),
+                                      ),
+
+                                      // Language Switcher Button
+                                      ValueListenableBuilder<Locale>(
+                                        valueListenable: LanguageController.instance,
+                                        builder: (context, currentLocale, _) {
+                                          final currentLang = LanguageModel.fromCode(currentLocale.languageCode);
+                                          return PopupMenuButton<String>(
+                                            onSelected: (code) {
+                                              LanguageController.instance.changeLanguage(code);
+                                            },
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                                            offset: const Offset(0, 44),
+                                            itemBuilder: (context) => LanguageModel.supportedLanguages.map((lang) {
+                                              final isSelected = lang.code == currentLang.code;
+                                              return PopupMenuItem<String>(
+                                                value: lang.code,
+                                                child: Row(
+                                                  children: [
+                                                    Text(lang.flag, style: const TextStyle(fontSize: 18)),
+                                                    const SizedBox(width: 10),
+                                                    Text(
+                                                      lang.nativeName,
+                                                      style: TextStyle(
+                                                        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                                        color: isSelected ? AppColors.primary : AppColors.textPrimary,
+                                                        fontSize: 13,
+                                                      ),
+                                                    ),
+                                                    if (isSelected) ...[
+                                                      const Spacer(),
+                                                      const Icon(Icons.check_rounded, color: AppColors.primary, size: 16),
+                                                    ],
+                                                  ],
+                                                ),
+                                              );
+                                            }).toList(),
+                                            child: Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                              decoration: BoxDecoration(
+                                                color: Colors.white.withOpacity(0.2),
+                                                borderRadius: BorderRadius.circular(20),
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Text(currentLang.flag, style: const TextStyle(fontSize: 15)),
+                                                  const SizedBox(width: 4),
+                                                  Text(
+                                                    currentLang.code.toUpperCase(),
+                                                    style: const TextStyle(
+                                                      fontWeight: FontWeight.bold,
+                                                      fontSize: 12,
+                                                      color: Colors.white,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 2),
+                                                  const Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: Colors.white70),
+                                                ],
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                    ],
+                                  ),
+
+                                  const SizedBox(height: 16),
+
+                                  // Subtitle & Title
+                                  Text(
+                                    _t('headerSubtitle'),
+                                    style: const TextStyle(
+                                      color: Colors.white70,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    _t('headerTitle'),
+                                    style: const TextStyle(
                                       color: Colors.white,
-                                      fontSize: 24,
-                                      fontWeight: FontWeight.w900,
-                                      letterSpacing: -0.6,
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.bold,
+                                      letterSpacing: -0.4,
                                     ),
                                   ),
 
-                                  // Language Switcher Button
-                                  ValueListenableBuilder<Locale>(
-                                    valueListenable: LanguageController.instance,
-                                    builder: (context, currentLocale, _) {
-                                      final currentLang = LanguageModel.fromCode(currentLocale.languageCode);
-                                      return PopupMenuButton<String>(
-                                        onSelected: (code) {
-                                          LanguageController.instance.changeLanguage(code);
-                                        },
-                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                                        offset: const Offset(0, 44),
-                                        itemBuilder: (context) => LanguageModel.supportedLanguages.map((lang) {
-                                          final isSelected = lang.code == currentLang.code;
-                                          return PopupMenuItem<String>(
-                                            value: lang.code,
-                                            child: Row(
-                                              children: [
-                                                Text(lang.flag, style: const TextStyle(fontSize: 18)),
-                                                const SizedBox(width: 10),
-                                                Text(
-                                                  lang.nativeName,
-                                                  style: TextStyle(
-                                                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                                                    color: isSelected ? AppColors.primary : AppColors.textPrimary,
-                                                    fontSize: 13,
-                                                  ),
-                                                ),
-                                                if (isSelected) ...[
-                                                  const Spacer(),
-                                                  const Icon(Icons.check_rounded, color: AppColors.primary, size: 16),
-                                                ],
-                                              ],
+                                  const SizedBox(height: 18),
+
+                                  // EMBEDDED WHITE SEARCH INPUT WITH FILTER BUTTON PILL
+                                  Container(
+                                    width: double.infinity,
+                                    height: 48,
+                                    padding: const EdgeInsets.only(left: 16, right: 5),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(24),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black.withOpacity(0.08),
+                                          blurRadius: 16,
+                                          offset: const Offset(0, 4),
+                                        ),
+                                      ],
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(Icons.search_rounded, color: Colors.grey[400], size: 20),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: TextField(
+                                            onChanged: (val) => context.read<HomePageCubit>().updateSearchQuery(val),
+                                            style: const TextStyle(fontSize: 13, color: AppColors.textPrimary, fontWeight: FontWeight.w400),
+                                            decoration: InputDecoration(
+                                              hintText: _t('searchHint'),
+                                              hintStyle: TextStyle(color: Colors.grey[400], fontSize: 12),
+                                              border: InputBorder.none,
+                                              enabledBorder: InputBorder.none,
+                                              focusedBorder: InputBorder.none,
+                                              disabledBorder: InputBorder.none,
+                                              errorBorder: InputBorder.none,
+                                              focusedErrorBorder: InputBorder.none,
+                                              isDense: true,
+                                              contentPadding: EdgeInsets.zero,
                                             ),
-                                          );
-                                        }).toList(),
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                          decoration: BoxDecoration(
-                                            color: Colors.white.withOpacity(0.2),
-                                            borderRadius: BorderRadius.circular(20),
                                           ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Text(currentLang.flag, style: const TextStyle(fontSize: 15)),
-                                              const SizedBox(width: 4),
-                                              Text(
-                                                currentLang.code.toUpperCase(),
-                                                style: const TextStyle(
-                                                  fontWeight: FontWeight.bold,
-                                                  fontSize: 12,
-                                                  color: Colors.white,
-                                                ),
+                                        ),
+                                        if (loadedState.searchQuery.isNotEmpty)
+                                          GestureDetector(
+                                            onTap: () => context.read<HomePageCubit>().updateSearchQuery(''),
+                                            child: const Padding(
+                                              padding: EdgeInsets.only(right: 8.0),
+                                              child: Icon(Icons.cancel_rounded, color: Colors.grey, size: 18),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+
+                          // DYNAMIC SPECIAL OFFER BANNER
+                          SliverToBoxAdapter(
+                            child: _buildSpecialOfferBanner(loadedState, isDesktop),
+                          ),
+
+                          // CATEGORY HORIZONTAL PILL CHIPS ROW
+                          SliverToBoxAdapter(
+                            child: Container(
+                              color: const Color(0xFFFAFAFC),
+                              padding: const EdgeInsets.symmetric(vertical: 16.0),
+                              child: SizedBox(
+                                height: 44,
+                                width: double.infinity,
+                                child: ListView.separated(
+                                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                                  scrollDirection: Axis.horizontal,
+                                  itemCount: categories.length,
+                                  separatorBuilder: (_, __) => const SizedBox(width: 10),
+                                  itemBuilder: (ctx, i) {
+                                    final isSelected = loadedState.selectedCategoryIndex == i;
+                                    final cat = categories[i];
+
+                                    final activeBg = const Color(0xFF6E4AFF);
+                                    final activeText = Colors.white;
+
+                                    return InkWell(
+                                      onTap: () => context.read<HomePageCubit>().selectCategory(i),
+                                      borderRadius: BorderRadius.circular(22),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                                        decoration: BoxDecoration(
+                                          color: isSelected ? activeBg : Colors.white,
+                                          borderRadius: BorderRadius.circular(22),
+                                          border: isSelected ? null : Border.all(color: const Color(0xFFF0EFF5)),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              cat['icon'] as IconData,
+                                              size: 18,
+                                              color: isSelected ? Colors.white : const Color(0xFF6E4AFF),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Text(
+                                              cat['label'],
+                                              style: TextStyle(
+                                                color: isSelected ? activeText : const Color(0xFF1A1A1A),
+                                                fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                                                fontSize: 13,
                                               ),
-                                              const SizedBox(width: 2),
-                                              const Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: Colors.white70),
-                                            ],
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                            ),
+                          ),
+
+                          // SECTION 1: NEARBY / TOP SALONS
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      _t('topSalons'),
+                                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  TextButton(
+                                    onPressed: () {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) => SalonsListPage(
+                                            salons: salons,
+                                            categories: categories,
                                           ),
                                         ),
                                       );
                                     },
+                                    style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                                    child: Text(_t('seeAll'), style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 11)),
                                   ),
                                 ],
                               ),
-
-                              const SizedBox(height: 16),
-
-                              // Subtitle & Title
-                              Text(
-                                _t('headerSubtitle'),
-                                style: const TextStyle(
-                                  color: Colors.white70,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                _t('headerTitle'),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.bold,
-                                  letterSpacing: -0.4,
-                                ),
-                              ),
-
-                              const SizedBox(height: 18),
-
-                              // EMBEDDED WHITE SEARCH INPUT WITH FILTER BUTTON PILL
-                              Container(
-                                width: double.infinity,
-                                height: 48,
-                                padding: const EdgeInsets.only(left: 16, right: 5),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(24),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withOpacity(0.08),
-                                      blurRadius: 16,
-                                      offset: const Offset(0, 4),
-                                    ),
-                                  ],
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(Icons.search_rounded, color: Colors.grey[400], size: 20),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: TextField(
-                                        onChanged: (val) => context.read<HomePageCubit>().updateSearchQuery(val),
-                                        style: const TextStyle(fontSize: 13, color: AppColors.textPrimary, fontWeight: FontWeight.w400),
-                                        decoration: InputDecoration(
-                                          hintText: _t('searchHint'),
-                                          hintStyle: TextStyle(color: Colors.grey[400], fontSize: 12),
-                                          border: InputBorder.none,
-                                          enabledBorder: InputBorder.none,
-                                          focusedBorder: InputBorder.none,
-                                          disabledBorder: InputBorder.none,
-                                          errorBorder: InputBorder.none,
-                                          focusedErrorBorder: InputBorder.none,
-                                          isDense: true,
-                                          contentPadding: EdgeInsets.zero,
-                                        ),
-                                      ),
-                                    ),
-                                    if (loadedState.searchQuery.isNotEmpty)
-                                      GestureDetector(
-                                        onTap: () => context.read<HomePageCubit>().updateSearchQuery(''),
-                                        child: const Padding(
-                                          padding: EdgeInsets.only(right: 8.0),
-                                          child: Icon(Icons.cancel_rounded, color: Colors.grey, size: 18),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-
-                      // DYNAMIC SPECIAL OFFER BANNER
-                      SliverToBoxAdapter(
-                        child: _buildSpecialOfferBanner(loadedState, isDesktop),
-                      ),
-
-                      // CATEGORY HORIZONTAL PILL CHIPS ROW
-                      SliverToBoxAdapter(
-                        child: Container(
-                          color: const Color(0xFFFAFAFC),
-                          padding: const EdgeInsets.symmetric(vertical: 16.0),
-                          child: SizedBox(
-                            height: 44,
-                            width: double.infinity,
-                            child: ListView.separated(
-                              padding: const EdgeInsets.symmetric(horizontal: 16),
-                              scrollDirection: Axis.horizontal,
-                              itemCount: categories.length,
-                              separatorBuilder: (_, __) => const SizedBox(width: 10),
-                              itemBuilder: (ctx, i) {
-                                final isSelected = loadedState.selectedCategoryIndex == i;
-                                final cat = categories[i];
-
-                                final activeBg = const Color(0xFF6E4AFF);
-                                final activeText = Colors.white;
-
-                                return InkWell(
-                                  onTap: () => context.read<HomePageCubit>().selectCategory(i),
-                                  borderRadius: BorderRadius.circular(22),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                                    decoration: BoxDecoration(
-                                      color: isSelected ? activeBg : Colors.white,
-                                      borderRadius: BorderRadius.circular(22),
-                                      border: isSelected ? null : Border.all(color: const Color(0xFFF0EFF5)),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          cat['icon'] as IconData,
-                                          size: 18,
-                                          color: isSelected ? Colors.white : const Color(0xFF6E4AFF),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Text(
-                                          cat['label'],
-                                          style: TextStyle(
-                                            color: isSelected ? activeText : const Color(0xFF1A1A1A),
-                                            fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                                            fontSize: 13,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                );
-                              },
                             ),
                           ),
-                        ),
-                      ),
 
-                      // SECTION 1: NEARBY / TOP SALONS
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  _t('topSalons'),
-                                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              TextButton(
-                                onPressed: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => SalonsListPage(
-                                        salons: salons,
-                                        categories: categories,
-                                      ),
-                                    ),
-                                  );
-                                },
-                                style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                                child: Text(_t('seeAll'), style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 11)),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-
-                      SliverToBoxAdapter(
-                        child: loadedState.isLoadingSalons
-                            ? const SizedBox(
-                                height: 180,
-                                child: Center(child: CircularProgressIndicator(color: AppColors.primary)),
-                              )
-                            : filteredSalons.isEmpty
-                                ? Container(
-                                    height: 100,
-                                    margin: const EdgeInsets.symmetric(horizontal: 16),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white,
-                                      borderRadius: BorderRadius.circular(20),
-                                    ),
-                                    child: Center(
-                                      child: Text(_t('noSalons'), style: const TextStyle(color: Colors.grey, fontSize: 13)),
-                                    ),
+                          SliverToBoxAdapter(
+                            child: loadedState.isLoadingSalons
+                                ? const SizedBox(
+                                    height: 180,
+                                    child: Center(child: CircularProgressIndicator(color: AppColors.primary)),
                                   )
-                                : SizedBox(
-                                    height: 205,
-                                    child: ListView.separated(
-                                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                                      scrollDirection: Axis.horizontal,
-                                      itemCount: filteredSalons.length > 5 ? 5 : filteredSalons.length,
-                                      separatorBuilder: (_, __) => const SizedBox(width: 14),
-                                      itemBuilder: (ctx, i) => _buildSalonCard(filteredSalons[i], width: 160),
+                                : filteredSalons.isEmpty
+                                    ? Container(
+                                        height: 100,
+                                        margin: const EdgeInsets.symmetric(horizontal: 16),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white,
+                                          borderRadius: BorderRadius.circular(20),
+                                        ),
+                                        child: Center(
+                                          child: Text(_t('noSalons'), style: const TextStyle(color: Colors.grey, fontSize: 13)),
+                                        ),
+                                      )
+                                    : SizedBox(
+                                        height: 205,
+                                        child: ListView.separated(
+                                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                                          scrollDirection: Axis.horizontal,
+                                          itemCount: filteredSalons.length > 5 ? 5 : filteredSalons.length,
+                                          separatorBuilder: (_, __) => const SizedBox(width: 14),
+                                          itemBuilder: (ctx, i) => _buildSalonCard(filteredSalons[i], width: 160),
+                                        ),
+                                      ),
+                          ),
+
+                          // SECTION 2: TOP SPECIALISTS
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      _t('topSpecialists'),
+                                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
-                      ),
-
-                      // SECTION 2: TOP SPECIALISTS
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  _t('topSpecialists'),
-                                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              TextButton(
-                                onPressed: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => SpecialistsListPage(
-                                        specialists: specialists,
-                                        categories: categories,
-                                      ),
-                                    ),
-                                  );
-                                },
-                                style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                                child: Text(_t('seeAll'), style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 11)),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-
-                      SliverToBoxAdapter(
-                        child: loadedState.isLoadingSpecialists
-                            ? const SizedBox(
-                                height: 180,
-                                child: Center(child: CircularProgressIndicator(color: AppColors.primary)),
-                              )
-                            : filteredSpecialists.isEmpty
-                                ? Container(
-                                    height: 100,
-                                    margin: const EdgeInsets.symmetric(horizontal: 16),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white,
-                                      borderRadius: BorderRadius.circular(20),
-                                    ),
-                                    child: Center(
-                                      child: Text(_t('noSpecialists'), style: const TextStyle(color: Colors.grey, fontSize: 13)),
-                                    ),
-                                  )
-                                : SizedBox(
-                                    height: 155,
-                                    child: ListView.separated(
-                                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                                      scrollDirection: Axis.horizontal,
-                                      itemCount: filteredSpecialists.length > 5 ? 5 : filteredSpecialists.length,
-                                      separatorBuilder: (_, __) => const SizedBox(width: 16),
-                                      itemBuilder: (ctx, i) => _buildSpecialistListItem(filteredSpecialists[i]),
-                                    ),
+                                  TextButton(
+                                    onPressed: () {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) => SpecialistsListPage(
+                                            specialists: specialists,
+                                            categories: categories,
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                    style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                                    child: Text(_t('seeAll'), style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 11)),
                                   ),
-                      ),
+                                ],
+                              ),
+                            ),
+                          ),
 
-                      const SliverToBoxAdapter(child: SizedBox(height: 40)),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-          bottomNavigationBar: MediaQuery.of(context).size.width < 1024
-              ? BottomNavigationBar(
-                  currentIndex: loadedState.currentNavIndex > 4 ? 0 : loadedState.currentNavIndex,
-                  onTap: (index) {
-                    if (index == 4) {
-                      _showProfileModal();
-                    } else {
-                      context.read<HomePageCubit>().changeNavIndex(index);
-                    }
-                  },
-                  selectedItemColor: AppColors.primary,
-                  unselectedItemColor: const Color(0xFF9A9AB0),
-                  type: BottomNavigationBarType.fixed,
-                  selectedFontSize: 10,
-                  unselectedFontSize: 10,
-                  items: const [
-                    BottomNavigationBarItem(icon: Icon(Icons.home_rounded), label: 'Home'),
-                    BottomNavigationBarItem(icon: Icon(Icons.search_rounded), label: 'Search'),
-                    BottomNavigationBarItem(icon: Icon(Icons.calendar_today_rounded), label: 'Bookings'),
-                    BottomNavigationBarItem(icon: Icon(Icons.favorite_border_rounded), label: 'Favorites'),
-                    BottomNavigationBarItem(icon: Icon(Icons.person_outline_rounded), label: 'Profile'),
-                  ],
-                )
-              : null,
+                          SliverToBoxAdapter(
+                            child: loadedState.isLoadingSpecialists
+                                ? const SizedBox(
+                                    height: 180,
+                                    child: Center(child: CircularProgressIndicator(color: AppColors.primary)),
+                                  )
+                                : filteredSpecialists.isEmpty
+                                    ? Container(
+                                        height: 100,
+                                        margin: const EdgeInsets.symmetric(horizontal: 16),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white,
+                                          borderRadius: BorderRadius.circular(20),
+                                        ),
+                                        child: Center(
+                                          child: Text(_t('noSpecialists'), style: const TextStyle(color: Colors.grey, fontSize: 13)),
+                                        ),
+                                      )
+                                    : SizedBox(
+                                        height: 155,
+                                        child: ListView.separated(
+                                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                                          scrollDirection: Axis.horizontal,
+                                          itemCount: filteredSpecialists.length > 5 ? 5 : filteredSpecialists.length,
+                                          separatorBuilder: (_, __) => const SizedBox(width: 16),
+                                          itemBuilder: (ctx, i) => _buildSpecialistListItem(filteredSpecialists[i]),
+                                        ),
+                                      ),
+                          ),
+
+                          const SliverToBoxAdapter(child: SizedBox(height: 40)),
+                        ],
+                      ),
+                    );
+                  } else if (loadedState.currentNavIndex == 1) {
+                    bodyWidget = _buildBookingsTab();
+                  } else if (loadedState.currentNavIndex == 2) {
+                    bodyWidget = _buildFavoritesTab(salons, specialists, remoteCategories);
+                  } else {
+                    bodyWidget = const SizedBox();
+                  }
+
+                  return SafeArea(
+                    child: bodyWidget,
+                  );
+                },
+              ),
+              bottomNavigationBar: MediaQuery.of(context).size.width < 1024
+                  ? BottomNavigationBar(
+                      currentIndex: loadedState.currentNavIndex > 3 ? 0 : loadedState.currentNavIndex,
+                      onTap: (index) {
+                        if (index == 3) {
+                          _showProfileModal();
+                        } else {
+                          context.read<HomePageCubit>().changeNavIndex(index);
+                        }
+                      },
+                      selectedItemColor: AppColors.primary,
+                      unselectedItemColor: const Color(0xFF9A9AB0),
+                      type: BottomNavigationBarType.fixed,
+                      selectedFontSize: 10,
+                      unselectedFontSize: 10,
+                      items: [
+                        BottomNavigationBarItem(icon: const Icon(Icons.home_rounded), label: _t('navHome')),
+                        BottomNavigationBarItem(icon: const Icon(Icons.calendar_today_rounded), label: _t('navBookings')),
+                        BottomNavigationBarItem(icon: const Icon(Icons.favorite_border_rounded), label: _t('favorites')),
+                        BottomNavigationBarItem(icon: const Icon(Icons.person_outline_rounded), label: _t('navProfile')),
+                      ],
+                    )
+                  : null,
+            );
+          },
         );
       },
     );
@@ -1062,6 +1079,7 @@ class _HomePageContentState extends State<_HomePageContent> {
                 onPressed: () async {
                   Navigator.pop(ctx);
                   await AuthTokenService.clearSession();
+                  await FavoritesService.instance.loadUserFavorites();
                   if (mounted) {
                     Navigator.pushAndRemoveUntil(
                       context,
@@ -1246,6 +1264,264 @@ class _HomePageContentState extends State<_HomePageContent> {
                 ),
               ],
             ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBookingsTab() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.calendar_today_rounded, size: 64, color: Colors.grey),
+          const SizedBox(height: 12),
+          Text(
+            _t('noBookings') ?? 'Ամրագրումներ չեն գտնվել',
+            style: const TextStyle(color: Colors.grey, fontSize: 15, fontWeight: FontWeight.w500),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyState(String message, IconData icon) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 56, color: Colors.grey[300]),
+          const SizedBox(height: 12),
+          Text(
+            message,
+            style: const TextStyle(color: Colors.grey, fontSize: 14, fontWeight: FontWeight.w500),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFavSalonsList(List<dynamic> favSalons) {
+    if (favSalons.isEmpty) {
+      return _buildEmptyState(_t('noSalons'), Icons.storefront_rounded);
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
+      itemCount: favSalons.length,
+      itemBuilder: (context, index) {
+        final salon = favSalons[index];
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: _buildSalonRowItem(salon),
+        );
+      },
+    );
+  }
+
+  Widget _buildFavSpecialistsList(List<dynamic> favSpecialists) {
+    if (favSpecialists.isEmpty) {
+      return _buildEmptyState(_t('noSpecialists'), Icons.people_outline_rounded);
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
+      itemCount: favSpecialists.length,
+      itemBuilder: (context, index) {
+        final sp = favSpecialists[index];
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: _buildSpecialistRowItem(sp),
+        );
+      },
+    );
+  }
+
+  Widget _buildFavoritesTab(
+    List<dynamic> salons,
+    List<dynamic> specialists,
+    List<dynamic> remoteCategories,
+  ) {
+    final favoritesService = FavoritesService.instance;
+    final favSalons = salons.where((s) => favoritesService.isSalonFavorite(s['id'].toString())).toList();
+    final favSpecialists = specialists.where((sp) => favoritesService.isSpecialistFavorite(sp['id'].toString())).toList();
+
+    if (favSalons.isEmpty && favSpecialists.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.favorite_outline_rounded, size: 64, color: Colors.grey),
+            const SizedBox(height: 12),
+            Text(
+              _t('noFavorites'),
+              style: const TextStyle(color: Colors.grey, fontSize: 15, fontWeight: FontWeight.w500),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return DefaultTabController(
+      length: 2,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Title Header
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 24, 16, 12),
+            child: Text(
+              _t('favorites'),
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+            ),
+          ),
+          // TabBar
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: TabBar(
+              labelColor: AppColors.primary,
+              unselectedLabelColor: const Color(0xFF888899),
+              indicatorColor: AppColors.primary,
+              indicatorWeight: 3,
+              indicatorSize: TabBarIndicatorSize.label,
+              labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+              unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+              tabs: [
+                Tab(text: _t('tabSalons')),
+                Tab(text: _t('tabStaff')),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          // TabBarView
+          Expanded(
+            child: TabBarView(
+              children: [
+                _buildFavSalonsList(favSalons),
+                _buildFavSpecialistsList(favSpecialists),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSalonRowItem(Map<String, dynamic> salon) {
+    String name = _getLocalizedField(salon, 'name');
+    if (name.isEmpty) name = salon['name']?.toString() ?? 'Salon';
+    String address = _getLocalizedField(salon, 'address');
+    if (address.isEmpty) address = salon['address']?.toString() ?? 'Yerevan';
+
+    return GestureDetector(
+      onTap: () => _showSalonDetails(salon),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: const Color(0xFFF0EFF5)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.02),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: SizedBox(
+                width: 60,
+                height: 60,
+                child: _buildImage(salon['logoUrl'], width: 60, height: 60, icon: Icons.storefront_rounded),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textPrimary),
+                  ),
+                  const SizedBox(height: 3),
+                  Row(
+                    children: [
+                      const Icon(Icons.location_on_outlined, color: AppColors.primary, size: 13),
+                      const SizedBox(width: 3),
+                      Expanded(
+                        child: Text(
+                          address,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: Colors.grey[600], fontSize: 11),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded, color: Colors.grey),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSpecialistRowItem(Map<String, dynamic> sp) {
+    String name = _getLocalizedField(sp, 'name');
+    if (name.isEmpty) name = sp['name']?.toString() ?? 'Specialist';
+    String jobTitleStr = _getLocalizedField(sp, 'jobTitle');
+    if (jobTitleStr.isEmpty) jobTitleStr = sp['jobTitle']?.toString() ?? 'Hair stylist';
+
+    return GestureDetector(
+      onTap: () => _showSpecialistDetails(sp),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: const Color(0xFFF0EFF5)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.02),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(30),
+              child: SizedBox(
+                width: 60,
+                height: 60,
+                child: _buildImage(sp['avatarUrl'], width: 60, height: 60, icon: Icons.person_rounded),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textPrimary),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    jobTitleStr,
+                    style: const TextStyle(color: AppColors.primary, fontSize: 11, fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded, color: Colors.grey),
           ],
         ),
       ),

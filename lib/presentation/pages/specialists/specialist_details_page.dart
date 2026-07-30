@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/l10n/app_dictionary.dart';
 import '../../../core/l10n/language_controller.dart';
+import '../../../core/services/favorites_service.dart';
 
 class SpecialistDetailsPage extends StatefulWidget {
   final Map<String, dynamic> specialist;
@@ -273,6 +274,21 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
                                 ),
                               ],
                             ),
+                          ),
+                          const SizedBox(width: 8),
+                          AnimatedBuilder(
+                            animation: FavoritesService.instance,
+                            builder: (context, _) {
+                              final isFav = FavoritesService.instance.isSpecialistFavorite(widget.specialist['id'].toString());
+                              return IconButton(
+                                icon: Icon(
+                                  isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                                  color: isFav ? Colors.red : Colors.grey[400],
+                                  size: 24,
+                                ),
+                                onPressed: () => FavoritesService.instance.toggleSpecialistFavorite(widget.specialist['id'].toString()),
+                              );
+                            },
                           ),
                         ],
                       ),

@@ -23,11 +23,18 @@ import '../../presentation/pages/register/cubit/register_page_cubit.dart';
 import '../../presentation/pages/splash/cubit/splash_page_cubit.dart';
 import '../network/dio_client.dart';
 
+import '../services/favorites_service.dart';
+
 final GetIt sl = GetIt.instance;
 
 Future<void> initDependencies() async {
   // 1. Networking (Dio & DioClient)
   sl.registerLazySingleton<DioClient>(() => DioClient());
+
+  // Favorites Service
+  final favoritesService = FavoritesService.instance;
+  await favoritesService.init();
+  sl.registerSingleton<FavoritesService>(favoritesService);
 
   // 2. ApiService
 

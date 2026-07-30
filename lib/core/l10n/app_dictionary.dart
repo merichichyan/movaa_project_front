@@ -295,6 +295,26 @@ class AppDictionary {
       'en': 'Are you sure you want to delete this service?',
       'ru': 'Вы уверены, что хотите удалить эту услугу?',
     },
+    'favorites': {
+      'hy': 'Պահպանվածներ',
+      'en': 'Saved',
+      'ru': 'Сохраненное',
+    },
+    'noFavorites': {
+      'hy': 'Պահպանվածներ չեն գտնվել',
+      'en': 'No saved items found',
+      'ru': 'Сохраненное не найдено',
+    },
+    'noBookings': {
+      'hy': 'Ամրագրումներ չեն գտնվել',
+      'en': 'No bookings found',
+      'ru': 'Записи не найдены',
+    },
+    'tabSalons': {
+      'hy': 'Սրահներ',
+      'en': 'Salons',
+      'ru': 'Салоны',
+    },
   };
 
   static String translate(String key, String langCode) {
