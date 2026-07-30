@@ -21,29 +21,7 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
   int _selectedTimeIndex = 2; // 12:00 as in mockup
   late Map<String, dynamic> _selectedService;
 
-  final List<Map<String, dynamic>> _availableServices = [
-    {
-      'titleHy': 'Վարսահարդարում և Սթայլինգ',
-      'titleEn': 'Haircut & Styling',
-      'titleRu': 'Стрижка и укладка',
-      'duration': '60 min',
-      'price': 'AMD 8,000',
-    },
-    {
-      'titleHy': 'Մազերի Ներկում',
-      'titleEn': 'Hair Coloring',
-      'titleRu': 'Окрашивание волос',
-      'duration': '120 min',
-      'price': 'AMD 18,000',
-    },
-    {
-      'titleHy': 'Մատնահարդարում',
-      'titleEn': 'Manicure',
-      'titleRu': 'Маникюр',
-      'duration': '60 min',
-      'price': 'AMD 6,000',
-    },
-  ];
+  List<Map<String, dynamic>> _availableServices = [];
 
   final List<Map<String, String>> _dates = [
     {'day': 'MON', 'num': '10'},
@@ -104,7 +82,16 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
   @override
   void initState() {
     super.initState();
-    _selectedService = widget.specialist['selectedService'] ?? _availableServices[0];
+    final rawServicesJson = widget.specialist['servicesJson'] ?? widget.specialist['ServicesJson'];
+    if (rawServicesJson != null && rawServicesJson.toString().trim().isNotEmpty && rawServicesJson.toString() != '[]') {
+      try {
+        final decoded = List<Map<String, dynamic>>.from(jsonDecode(rawServicesJson.toString()));
+        _availableServices = decoded;
+      } catch (_) {}
+    } else if (widget.specialist['services'] is List) {
+      _availableServices = List<Map<String, dynamic>>.from(widget.specialist['services']);
+    }
+    _selectedService = widget.specialist['selectedService'] ?? (_availableServices.isNotEmpty ? _availableServices[0] : {});
   }
 
   Widget _buildAvatar(String? urlOrBase64, {double width = 64, double height = 64}) {
@@ -293,39 +280,50 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
 
                     const SizedBox(height: 20),
 
-                    // Select Service Section
                     Text(
                       _t('selectService'),
                       style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textPrimary),
                     ),
                     const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: Colors.grey[200]!),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  serviceTitle ?? 'Haircut & Styling',
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textPrimary),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '${_selectedService['duration'] ?? '60 min'} • ${_selectedService['price'] ?? 'AMD 8,000'}',
-                                  style: TextStyle(color: Colors.grey[600], fontSize: 12),
-                                ),
-                              ],
+                    InkWell(
+                      onTap: _showSelectServicePicker,
+                      borderRadius: BorderRadius.circular(16),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: Colors.grey[200]!),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    _availableServices.isEmpty
+                                        ? 'Ծառայություններ դեռ ավելացված չեն'
+                                        : (serviceTitle != null && serviceTitle.toString().isNotEmpty ? serviceTitle.toString() : 'Ընտրեք Ծառայությունը'),
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 14,
+                                      color: _availableServices.isEmpty ? AppColors.textSecondary : AppColors.textPrimary,
+                                    ),
+                                  ),
+                                  if (_availableServices.isNotEmpty && _selectedService.isNotEmpty) ...[
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '${_selectedService['duration'] ?? ''} ${_selectedService['price'] != null ? "• ${_selectedService['price']}" : ""}'.trim(),
+                                      style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                                    ),
+                                  ],
+                                ],
+                              ),
                             ),
-                          ),
-                          Icon(Icons.keyboard_arrow_down_rounded, color: Colors.grey[500]),
-                        ],
+                            Icon(Icons.keyboard_arrow_down_rounded, color: Colors.grey[500]),
+                          ],
+                        ),
                       ),
                     ),
 
@@ -521,6 +519,362 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  void _showSelectServicePicker() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => Container(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(2)),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              _t('selectService'),
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.textPrimary),
+            ),
+            const SizedBox(height: 12),
+            _availableServices.isEmpty
+                ? const Padding(
+                    padding: EdgeInsets.all(24.0),
+                    child: Center(
+                      child: Text(
+                        'Տվյալ մասնագետի համար ծառայություններ դեռ ավելացված չեն',
+                        style: TextStyle(color: Colors.grey, fontSize: 13),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  )
+                : Flexible(
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: _availableServices.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (ctx, i) {
+                        final s = _availableServices[i];
+                        final title = _getLocalizedField(s, 'titleHy').isNotEmpty
+                            ? _getLocalizedField(s, 'titleHy')
+                            : (s['titleEn'] ?? s['titleHy'] ?? 'Service');
+                        final isSelected = _selectedService == s;
+
+                        return ListTile(
+                          onTap: () {
+                            setState(() => _selectedService = s);
+                            Navigator.pop(ctx);
+                          },
+                          title: Text(
+                            title,
+                            style: TextStyle(
+                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                              color: isSelected ? AppColors.primary : AppColors.textPrimary,
+                              fontSize: 14,
+                            ),
+                          ),
+                          subtitle: Text('${s['duration']} • ${s['price']}', style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+                          trailing: isSelected ? const Icon(Icons.check_circle_rounded, color: AppColors.primary) : null,
+                        );
+                      },
+                    ),
+                  ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showManageServicesModal() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return Container(
+              height: MediaQuery.of(context).size.height * 0.75,
+              padding: const EdgeInsets.all(20),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(2)),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        _t('manageServices'),
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17, color: AppColors.textPrimary),
+                      ),
+                      ElevatedButton.icon(
+                        onPressed: () {
+                          _showAddEditServiceDialog(null, null, () {
+                            setModalState(() {});
+                            setState(() {});
+                          });
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        ),
+                        icon: const Icon(Icons.add_rounded, color: Colors.white, size: 18),
+                        label: Text(_t('addService'), style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  const Divider(height: 1),
+                  const SizedBox(height: 10),
+                  Expanded(
+                    child: _availableServices.isEmpty
+                        ? Center(
+                            child: Text(
+                              'Ծառայություններ չկան',
+                              style: TextStyle(color: Colors.grey[600], fontSize: 13),
+                            ),
+                          )
+                        : ListView.separated(
+                            itemCount: _availableServices.length,
+                            separatorBuilder: (_, __) => const SizedBox(height: 10),
+                            itemBuilder: (context, index) {
+                              final service = _availableServices[index];
+                              final title = _getLocalizedField(service, 'titleHy').isNotEmpty
+                                  ? _getLocalizedField(service, 'titleHy')
+                                  : (service['titleEn'] ?? service['titleHy'] ?? 'Service');
+
+                              return Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                decoration: BoxDecoration(
+                                  color: Colors.grey[50],
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(color: const Color(0xFFF0EFF5)),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            title,
+                                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textPrimary),
+                                          ),
+                                          const SizedBox(height: 3),
+                                          Text(
+                                            '${service['price']} • ${service['duration']}',
+                                            style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(Icons.edit_rounded, color: AppColors.primary, size: 20),
+                                      onPressed: () {
+                                        _showAddEditServiceDialog(service, index, () {
+                                          setModalState(() {});
+                                          setState(() {});
+                                        });
+                                      },
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(Icons.delete_outline_rounded, color: Colors.red, size: 20),
+                                      onPressed: () {
+                                        _confirmDeleteService(index, () {
+                                          setModalState(() {});
+                                          setState(() {});
+                                        });
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _showAddEditServiceDialog(Map<String, dynamic>? existingService, int? index, VoidCallback onUpdate) {
+    final titleHyCtrl = TextEditingController(text: existingService?['titleHy'] ?? '');
+    final titleEnCtrl = TextEditingController(text: existingService?['titleEn'] ?? '');
+    final titleRuCtrl = TextEditingController(text: existingService?['titleRu'] ?? '');
+    final priceCtrl = TextEditingController(text: existingService?['price'] ?? '');
+    final durationCtrl = TextEditingController(text: existingService?['duration'] ?? '');
+
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          title: Text(
+            existingService == null ? _t('addService') : _t('editService'),
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: titleHyCtrl,
+                  decoration: InputDecoration(
+                    labelText: _t('serviceNameHy'),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: titleEnCtrl,
+                  decoration: InputDecoration(
+                    labelText: _t('serviceNameEn'),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: titleRuCtrl,
+                  decoration: InputDecoration(
+                    labelText: _t('serviceNameRu'),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: priceCtrl,
+                  decoration: InputDecoration(
+                    labelText: _t('servicePrice'),
+                    hintText: '8,000',
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: durationCtrl,
+                  decoration: InputDecoration(
+                    labelText: _t('serviceDuration'),
+                    hintText: '60 min',
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    isDense: true,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(_t('cancel'), style: const TextStyle(color: Colors.grey)),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                final hyName = titleHyCtrl.text.trim();
+                final enName = titleEnCtrl.text.trim();
+                final ruName = titleRuCtrl.text.trim();
+                final priceStr = priceCtrl.text.trim();
+                final durationStr = durationCtrl.text.trim();
+
+                if (hyName.isEmpty && enName.isEmpty) return;
+
+                final serviceMap = {
+                  'titleHy': hyName.isNotEmpty ? hyName : (enName.isNotEmpty ? enName : 'Ծառայություն'),
+                  'titleEn': enName.isNotEmpty ? enName : hyName,
+                  'titleRu': ruName.isNotEmpty ? ruName : hyName,
+                  'price': priceStr.isNotEmpty ? (priceStr.startsWith('AMD') ? priceStr : 'AMD $priceStr') : 'AMD 5,000',
+                  'duration': durationStr.isNotEmpty ? durationStr : '60 min',
+                };
+
+                if (index != null && index >= 0 && index < _availableServices.length) {
+                  _availableServices[index] = serviceMap;
+                } else {
+                  _availableServices.add(serviceMap);
+                }
+
+                _selectedService = serviceMap;
+                onUpdate();
+                Navigator.pop(ctx);
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              child: Text(_t('save'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _confirmDeleteService(int index, VoidCallback onUpdate) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(_t('deleteService'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        content: Text(_t('deleteConfirm')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(_t('cancel'), style: const TextStyle(color: Colors.grey)),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              if (index >= 0 && index < _availableServices.length) {
+                _availableServices.removeAt(index);
+                if (_availableServices.isNotEmpty) {
+                  _selectedService = _availableServices[0];
+                } else {
+                  _selectedService = {
+                    'titleHy': 'Ծառայություն',
+                    'titleEn': 'Service',
+                    'titleRu': 'Услуга',
+                    'price': 'AMD 0',
+                    'duration': '—',
+                  };
+                }
+                onUpdate();
+              }
+              Navigator.pop(ctx);
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            child: Text(_t('deleteService'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          ),
+        ],
       ),
     );
   }

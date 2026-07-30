@@ -4,6 +4,10 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/l10n/app_dictionary.dart';
 import '../../../core/l10n/language_controller.dart';
 import '../specialists/specialist_details_page.dart';
+import '../../widgets/salon_staff_card.dart';
+import '../../../core/di/injection_container.dart';
+import '../../../features/home/domain/usecases/get_specialists_usecase.dart';
+import '../../../features/home/domain/entities/specialist_entity.dart';
 
 class SalonDetailsPage extends StatefulWidget {
   final Map<String, dynamic> salon;
@@ -56,10 +60,51 @@ class _SalonDetailsPageState extends State<SalonDetailsPage> with SingleTickerPr
     return val;
   }
 
+  List<SpecialistEntity> _salonSpecialists = [];
+  bool _isLoadingSpecialists = true;
+
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    _loadSpecialists();
+  }
+
+  void _loadSpecialists() async {
+    try {
+      final getSpecialists = sl<GetSpecialistsUseCase>();
+      final allSpecialists = await getSpecialists();
+      final currentSalonName = _getLocalizedField(widget.salon, 'name').toLowerCase().trim();
+      final defaultSalonName = (widget.salon['name'] ?? '').toString().toLowerCase().trim();
+
+      if (mounted) {
+        setState(() {
+          _salonSpecialists = allSpecialists.where((sp) {
+            final spSalon = (sp.salonName ?? '').toLowerCase().trim();
+            return spSalon.isNotEmpty && (spSalon == currentSalonName || spSalon == defaultSalonName);
+          }).toList();
+          _isLoadingSpecialists = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _isLoadingSpecialists = false;
+        });
+      }
+    }
+  }
+
+  Map<String, dynamic> _findServiceForSpecialist(SpecialistEntity sp) {
+    final title = (sp.jobTitleHy ?? sp.jobTitle ?? '').toLowerCase();
+    for (final s in _sampleServices) {
+      final serviceHy = (s['titleHy'] ?? '').toLowerCase();
+      final serviceEn = (s['titleEn'] ?? '').toLowerCase();
+      if (title.contains(serviceHy) || title.contains(serviceEn) || serviceHy.contains(title)) {
+        return s;
+      }
+    }
+    return _sampleServices[0];
   }
 
   @override
@@ -150,22 +195,15 @@ class _SalonDetailsPageState extends State<SalonDetailsPage> with SingleTickerPr
     },
   ];
 
-  void _onBookService(Map<String, dynamic> service) {
+  void _onBookService(SpecialistEntity specialist, Map<String, dynamic> service) {
+    final Map<String, dynamic> specialistMap = Map<String, dynamic>.from(specialist.rawJson);
+    specialistMap['selectedService'] = service;
+
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => SpecialistDetailsPage(
-          specialist: {
-            'name': _getLocalizedField(widget.salon, 'name'),
-            'jobTitleHy': service['titleHy'],
-            'jobTitleEn': service['titleEn'],
-            'jobTitleRu': service['titleRu'],
-            'salonName': _getLocalizedField(widget.salon, 'name'),
-            'rating': widget.salon['rating'] ?? 4.9,
-            'reviewCount': widget.salon['reviewCount'] ?? 128,
-            'avatarUrl': widget.salon['logoUrl'],
-            'selectedService': service,
-          },
+          specialist: specialistMap,
         ),
       ),
     );
@@ -192,14 +230,11 @@ class _SalonDetailsPageState extends State<SalonDetailsPage> with SingleTickerPr
       backgroundColor: const Color(0xFFFAFAFC),
       body: SafeArea(
         top: false,
-        child: Column(
-          children: [
-            Expanded(
-              child: CustomScrollView(
-                slivers: [
-                  // ROUNDED TOP COVER IMAGE CARD WITH INSET FLOATING BUTTONS
-                  SliverToBoxAdapter(
-                    child: Padding(
+        child: CustomScrollView(
+          slivers: [
+            // ROUNDED TOP COVER IMAGE CARD WITH INSET FLOATING BUTTONS
+            SliverToBoxAdapter(
+              child: Padding(
                       padding: const EdgeInsets.fromLTRB(16, 44, 16, 0),
                       child: Stack(
                         children: [
@@ -350,75 +385,47 @@ class _SalonDetailsPageState extends State<SalonDetailsPage> with SingleTickerPr
                           // Tab 1: Staff (Աշխատակիցներ)
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                            child: ListView.separated(
-                              itemCount: 2,
-                              separatorBuilder: (_, __) => const SizedBox(height: 12),
-                              itemBuilder: (ctx, i) {
-                                final names = ['Աննա Հարությունյան', 'Լիլիթ Սարգսյան'];
-                                final jobs = ['Hair stylist', 'Nail artist'];
-                                return Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    borderRadius: BorderRadius.circular(20),
-                                    border: Border.all(color: const Color(0xFFF0EFF5)),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.black.withOpacity(0.02),
-                                        blurRadius: 8,
-                                        offset: const Offset(0, 2),
-                                      ),
-                                    ],
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      const CircleAvatar(
-                                        radius: 22,
-                                        backgroundColor: Color(0xFFF0ECFF),
-                                        child: Icon(Icons.person_rounded, color: AppColors.primary, size: 22),
-                                      ),
-                                      const SizedBox(width: 14),
-                                      Expanded(
+                            child: _isLoadingSpecialists
+                                ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+                                : _salonSpecialists.isEmpty
+                                    ? const Center(
                                         child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          mainAxisAlignment: MainAxisAlignment.center,
                                           children: [
+                                            Icon(Icons.people_outline_rounded, size: 48, color: Colors.grey),
+                                            SizedBox(height: 8),
                                             Text(
-                                              names[i],
-                                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: AppColors.textPrimary),
-                                            ),
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              jobs[i],
-                                              style: const TextStyle(color: AppColors.primary, fontSize: 12, fontWeight: FontWeight.w500),
+                                              'Աշխատակիցներ չեն գտնվել',
+                                              style: TextStyle(color: Colors.grey, fontSize: 14, fontWeight: FontWeight.w500),
                                             ),
                                           ],
                                         ),
-                                      ),
-                                      Row(
-                                        children: [
-                                          const Icon(Icons.chevron_right_rounded, color: Color(0xFFC0C0D0), size: 20),
-                                          const SizedBox(width: 10),
-                                          ElevatedButton(
-                                            onPressed: () => _onBookService(_sampleServices[0]),
-                                            style: ElevatedButton.styleFrom(
-                                              backgroundColor: AppColors.primary,
-                                              elevation: 0,
-                                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                                              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                                              minimumSize: Size.zero,
+                                      )
+                                    : ListView.separated(
+                                        itemCount: _salonSpecialists.length,
+                                        separatorBuilder: (_, __) => const SizedBox(height: 12),
+                                        itemBuilder: (ctx, i) {
+                                          final sp = _salonSpecialists[i];
+                                          final service = _findServiceForSpecialist(sp);
+                                          final localizedName = _currentLang == 'en'
+                                              ? (sp.nameEn ?? sp.name)
+                                              : (_currentLang == 'ru' ? (sp.nameRu ?? sp.name) : (sp.nameHy ?? sp.name));
+                                          final localizedJob = _currentLang == 'en'
+                                              ? (sp.jobTitleEn ?? sp.jobTitle ?? '')
+                                              : (_currentLang == 'ru' ? (sp.jobTitleRu ?? sp.jobTitle ?? '') : (sp.jobTitleHy ?? sp.jobTitle ?? ''));
+
+                                          return SalonStaffCard(
+                                            name: localizedName,
+                                            jobTitle: localizedJob,
+                                            avatarUrl: sp.avatarUrl,
+                                            buttonText: _t('book'),
+                                            onBookTap: () => _onBookService(
+                                              sp,
+                                              service,
                                             ),
-                                            child: Text(
-                                              _t('book'),
-                                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
-                                            ),
-                                          ),
-                                        ],
+                                          );
+                                        },
                                       ),
-                                    ],
-                                  ),
-                                );
-                              },
-                            ),
                           ),
 
                           // Tab 2: Reviews (Կարծիքներ)
@@ -477,51 +484,6 @@ class _SalonDetailsPageState extends State<SalonDetailsPage> with SingleTickerPr
                 ],
               ),
             ),
-
-            // Fixed Bottom Gradient Booking Button Bar
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.06),
-                    blurRadius: 16,
-                    offset: const Offset(0, -4),
-                  ),
-                ],
-              ),
-              child: SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: ElevatedButton(
-                  onPressed: () => _onBookService(_sampleServices[0]),
-                  style: ElevatedButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
-                    elevation: 3,
-                  ),
-                  child: Ink(
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF7557FF), Color(0xFFFF6B9A)],
-                      ),
-                      borderRadius: BorderRadius.circular(25),
-                    ),
-                    child: Container(
-                      alignment: Alignment.center,
-                      child: Text(
-                        _t('bookAppointment'),
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15, letterSpacing: 0.5),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+          );
   }
 }

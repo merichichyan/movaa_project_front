@@ -4,6 +4,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/l10n/app_dictionary.dart';
 import '../../../core/l10n/language_controller.dart';
 import 'specialist_details_page.dart';
+import '../../widgets/booking_button.dart';
 
 class SpecialistsListPage extends StatefulWidget {
   final List<dynamic> specialists;
@@ -395,19 +396,11 @@ class _SpecialistsListPageState extends State<SpecialistsListPage> {
               ),
             ),
             const SizedBox(width: 8),
-            ElevatedButton(
-              onPressed: () => _showSpecialistDetails(sp),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primaryLight,
-                elevation: 0,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                minimumSize: Size.zero,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              ),
-              child: Text(
-                _t('book'),
-                style: TextStyle(color: AppColors.primary, fontSize: 11, fontWeight: FontWeight.bold),
-              ),
+            BookingButton(
+              text: _t('book'),
+              onTap: () => _showSpecialistDetails(sp),
+              fontSize: 11.0,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             ),
           ],
         ),

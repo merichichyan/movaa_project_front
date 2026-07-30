@@ -235,6 +235,66 @@ class AppDictionary {
       'en': 'years',
       'ru': 'лет',
     },
+    'manageServices': {
+      'hy': 'Ծառայությունների Կառավարում',
+      'en': 'Manage Services',
+      'ru': 'Управление услугами',
+    },
+    'addService': {
+      'hy': 'Ավելացնել Ծառայություն',
+      'en': 'Add Service',
+      'ru': 'Добавить услугу',
+    },
+    'editService': {
+      'hy': 'Խմբագրել Ծառայությունը',
+      'en': 'Edit Service',
+      'ru': 'Редактировать услугу',
+    },
+    'deleteService': {
+      'hy': 'Ջնջել Ծառայությունը',
+      'en': 'Delete Service',
+      'ru': 'Удалить услугу',
+    },
+    'serviceNameHy': {
+      'hy': 'Անվանում (Հայերեն)',
+      'en': 'Name (Armenian)',
+      'ru': 'Название (Армянский)',
+    },
+    'serviceNameEn': {
+      'hy': 'Անվանում (Անգլերեն)',
+      'en': 'Name (English)',
+      'ru': 'Название (Английский)',
+    },
+    'serviceNameRu': {
+      'hy': 'Անվանում (Ռուսերեն)',
+      'en': 'Name (Russian)',
+      'ru': 'Название (Русский)',
+    },
+    'servicePrice': {
+      'hy': 'Գին (AMD)',
+      'en': 'Price (AMD)',
+      'ru': 'Цена (AMD)',
+    },
+    'serviceDuration': {
+      'hy': 'Տևողություն (օր.՝ 60 min)',
+      'en': 'Duration (e.g. 60 min)',
+      'ru': 'Длительность (напр. 60 мин)',
+    },
+    'save': {
+      'hy': 'Պահպանել',
+      'en': 'Save',
+      'ru': 'Сохранить',
+    },
+    'cancel': {
+      'hy': 'Չեղարկել',
+      'en': 'Cancel',
+      'ru': 'Отмена',
+    },
+    'deleteConfirm': {
+      'hy': 'Վստա՞հ եք, որ ցանկանում եք ջնջել այս ծառայությունը:',
+      'en': 'Are you sure you want to delete this service?',
+      'ru': 'Вы уверены, что хотите удалить эту услугу?',
+    },
   };
 
   static String translate(String key, String langCode) {
