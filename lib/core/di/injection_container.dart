@@ -24,11 +24,15 @@ import '../../presentation/pages/register/cubit/register_page_cubit.dart';
 import '../../presentation/pages/splash/cubit/splash_page_cubit.dart';
 import '../network/dio_client.dart';
 
+import '../l10n/language_controller.dart';
 import '../services/favorites_service.dart';
 
 final GetIt sl = GetIt.instance;
 
 Future<void> initDependencies() async {
+  // 0. Language Initialization
+  await LanguageController.instance.init();
+
   // 1. Networking (Dio & DioClient)
   sl.registerLazySingleton<DioClient>(() => DioClient());
 

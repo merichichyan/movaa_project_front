@@ -74,14 +74,55 @@ class _SalonDetailsPageState extends State<SalonDetailsPage> with SingleTickerPr
     try {
       final getSpecialists = sl<GetSpecialistsUseCase>();
       final allSpecialists = await getSpecialists();
+
+      final currentSalonId = (widget.salon['id'] ?? widget.salon['Id'] ?? '').toString().trim();
       final currentSalonName = _getLocalizedField(widget.salon, 'name').toLowerCase().trim();
       final defaultSalonName = (widget.salon['name'] ?? '').toString().toLowerCase().trim();
+      final hySalonName = (widget.salon['nameHy'] ?? widget.salon['NameHy'] ?? '').toString().toLowerCase().trim();
+      final enSalonName = (widget.salon['nameEn'] ?? widget.salon['NameEn'] ?? '').toString().toLowerCase().trim();
+      final ruSalonName = (widget.salon['nameRu'] ?? widget.salon['NameRu'] ?? '').toString().toLowerCase().trim();
 
       if (mounted) {
         setState(() {
           _salonSpecialists = allSpecialists.where((sp) {
+            // 1. Check by salonId
+            final spSalonId = (sp.rawJson['salonId'] ?? sp.rawJson['SalonId'] ?? '').toString().trim();
+            if (currentSalonId.isNotEmpty && spSalonId.isNotEmpty && spSalonId == currentSalonId) {
+              return true;
+            }
+
+            // 2. Check workplaces list (sp.workplaces)
+            for (final wp in sp.workplaces) {
+              final wpSalonId = (wp['salonId'] ?? wp['SalonId'] ?? '').toString().trim();
+              if (currentSalonId.isNotEmpty && wpSalonId.isNotEmpty && wpSalonId == currentSalonId) {
+                return true;
+              }
+
+              final wpSalonName = (wp['salonName'] ?? wp['SalonName'] ?? '').toString().toLowerCase().trim();
+              if (wpSalonName.isNotEmpty) {
+                if ((currentSalonName.isNotEmpty && (wpSalonName.contains(currentSalonName) || currentSalonName.contains(wpSalonName))) ||
+                    (defaultSalonName.isNotEmpty && (wpSalonName.contains(defaultSalonName) || defaultSalonName.contains(wpSalonName))) ||
+                    (hySalonName.isNotEmpty && (wpSalonName.contains(hySalonName) || hySalonName.contains(wpSalonName))) ||
+                    (enSalonName.isNotEmpty && (wpSalonName.contains(enSalonName) || enSalonName.contains(wpSalonName))) ||
+                    (ruSalonName.isNotEmpty && (wpSalonName.contains(ruSalonName) || ruSalonName.contains(wpSalonName)))) {
+                  return true;
+                }
+              }
+            }
+
+            // 3. Check sp.salonName string (supports comma-separated list of salon names)
             final spSalon = (sp.salonName ?? '').toLowerCase().trim();
-            return spSalon.isNotEmpty && (spSalon == currentSalonName || spSalon == defaultSalonName);
+            if (spSalon.isNotEmpty) {
+              if ((currentSalonName.isNotEmpty && spSalon.contains(currentSalonName)) ||
+                  (defaultSalonName.isNotEmpty && spSalon.contains(defaultSalonName)) ||
+                  (hySalonName.isNotEmpty && spSalon.contains(hySalonName)) ||
+                  (enSalonName.isNotEmpty && spSalon.contains(enSalonName)) ||
+                  (ruSalonName.isNotEmpty && spSalon.contains(ruSalonName))) {
+                return true;
+              }
+            }
+
+            return false;
           }).toList();
           _isLoadingSpecialists = false;
         });

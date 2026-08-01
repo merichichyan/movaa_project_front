@@ -205,30 +205,36 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
 
     try {
       final specId = widget.specialist['id']?.toString() ?? widget.specialist['Id']?.toString() ?? '';
-      if (specId.isNotEmpty) {
-        final bookings = await sl<BookingRemoteDataSource>().getSpecialistBookings(specId);
-        _specialistBookings = bookings;
-      }
-
       final activeWorkplace = _workplaces.isNotEmpty
           ? _workplaces[_selectedWorkplaceIndex.clamp(0, _workplaces.length - 1)]
           : null;
-      String? salonId = activeWorkplace?['salonId']?.toString() ?? widget.specialist['salonId']?.toString() ?? widget.specialist['SalonId']?.toString();
-      if (salonId != null && salonId.isNotEmpty) {
-        final isSalonGuid = RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$').hasMatch(salonId);
-        if (isSalonGuid) {
-          final salonBookings = await sl<BookingRemoteDataSource>().getSalonBookings(salonId);
-          _salonBookings = salonBookings;
-        }
-      }
+      final salonId = activeWorkplace?['salonId']?.toString() ?? widget.specialist['salonId']?.toString() ?? widget.specialist['SalonId']?.toString();
+      final isSalonGuid = salonId != null &&
+          salonId.isNotEmpty &&
+          RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$').hasMatch(salonId);
 
-      setState(() {
-        _isLoadingBookings = false;
-      });
+      final specFuture = specId.isNotEmpty
+          ? sl<BookingRemoteDataSource>().getSpecialistBookings(specId)
+          : Future.value(<BookingModel>[]);
+      final salonFuture = isSalonGuid
+          ? sl<BookingRemoteDataSource>().getSalonBookings(salonId)
+          : Future.value(<BookingModel>[]);
+
+      final results = await Future.wait([specFuture, salonFuture]);
+
+      if (mounted) {
+        setState(() {
+          _specialistBookings = results[0];
+          _salonBookings = results[1];
+          _isLoadingBookings = false;
+        });
+      }
     } catch (e) {
-      setState(() {
-        _isLoadingBookings = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isLoadingBookings = false;
+        });
+      }
       debugPrint('Failed to load specialist bookings: $e');
     }
   }
@@ -1615,7 +1621,13 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
           ],
         );
       },
-    );
+    ).then((_) {
+      titleHyCtrl.dispose();
+      titleEnCtrl.dispose();
+      titleRuCtrl.dispose();
+      priceCtrl.dispose();
+      durationCtrl.dispose();
+    });
   }
 
   void _confirmDeleteService(int index, VoidCallback onUpdate) {

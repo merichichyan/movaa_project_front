@@ -89,7 +89,6 @@ class _HomePageContentState extends State<_HomePageContent> {
         });
       }
     }
-    _loadUserBookings();
   }
 
   @override
@@ -1037,6 +1036,9 @@ class _HomePageContentState extends State<_HomePageContent> {
                   ? BottomNavigationBar(
                       currentIndex: loadedState.currentNavIndex > 3 ? 0 : loadedState.currentNavIndex,
                       onTap: (index) {
+                        if (index == 1 && _userBookings.isEmpty && !_isLoadingUserBookings) {
+                          _loadUserBookings();
+                        }
                         context.read<HomePageCubit>().changeNavIndex(index);
                       },
                       selectedItemColor: AppColors.primary,
