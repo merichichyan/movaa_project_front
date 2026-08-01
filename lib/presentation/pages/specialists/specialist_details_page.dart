@@ -1,5 +1,8 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:movaa_project_front/core/di/injection_container.dart';
+import 'package:movaa_project_front/features/home/data/datasources/booking_remote_datasource.dart';
+import 'package:movaa_project_front/features/home/data/models/booking_model.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/l10n/app_dictionary.dart';
 import '../../../core/l10n/language_controller.dart';
@@ -18,32 +21,117 @@ class SpecialistDetailsPage extends StatefulWidget {
 }
 
 class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
-  int _selectedDateIndex = 2; // WED 12 as in mockup
-  int _selectedTimeIndex = 2; // 12:00 as in mockup
+  int _selectedWorkplaceIndex = 0;
+  int _selectedDateIndex = 0;
+  int _selectedTimeIndex = -1;
   late Map<String, dynamic> _selectedService;
 
   List<Map<String, dynamic>> _availableServices = [];
 
-  final List<Map<String, String>> _dates = [
-    {'day': 'MON', 'num': '10'},
-    {'day': 'TUE', 'num': '11'},
-    {'day': 'WED', 'num': '12'},
-    {'day': 'THU', 'num': '13'},
-    {'day': 'FRI', 'num': '14'},
-    {'day': 'SAT', 'num': '15'},
-    {'day': 'SUN', 'num': '16'},
-  ];
+  bool _isIndependentWorkplace(String name) {
+    final lower = name.toLowerCase();
+    return lower.contains('անհատ') || lower.contains('ան կախ') || lower.contains('անհատ') || lower.contains('անն') || lower.contains('կախ') || lower.contains('independent') || lower.contains('տան');
+  }
 
-  final List<String> _timeSlots = [
-    '10:00',
-    '11:00',
-    '12:00',
-    '13:00',
-    '14:00',
-    '15:00',
-    '16:00',
-    '17:00',
-  ];
+  String _getCleanWorkingHours(String salonName, String rawHours) {
+    if (rawHours.isEmpty) return '10:00 - 22:00';
+    if (!rawHours.contains('|') && !rawHours.contains(': ')) {
+      return rawHours;
+    }
+
+    final parts = rawHours.split('|');
+    for (final part in parts) {
+      final trimmed = part.trim();
+      final lowerPart = trimmed.toLowerCase();
+      final lowerName = salonName.toLowerCase();
+
+      final isMatch = lowerPart.contains(lowerName) ||
+          (lowerName.contains('անկախ') && lowerPart.contains('անկախ')) ||
+          (lowerName.contains('անհատ') && lowerPart.contains('անհատ')) ||
+          (lowerName.contains('luna') && lowerPart.contains('luna')) ||
+          (lowerName.contains('արևիկ') && lowerPart.contains('արևիկ'));
+
+      if (isMatch) {
+        if (trimmed.contains(':')) {
+          final colonIdx = trimmed.indexOf(':');
+          return trimmed.substring(colonIdx + 1).trim();
+        }
+        return trimmed;
+      }
+    }
+
+    if (rawHours.contains(':')) {
+      final colonIdx = rawHours.indexOf(':');
+      final textAfterColon = rawHours.substring(colonIdx + 1).trim();
+      final timeRegExp = RegExp(r'\d{1,2}:\d{2}\s*(?:-|to)\s*\d{1,2}:\d{2}');
+      if (timeRegExp.hasMatch(textAfterColon)) {
+        return textAfterColon;
+      }
+    }
+
+    final timeReg = RegExp(r'\d{1,2}:\d{2}\s*(?:-|to)\s*\d{1,2}:\d{2}(?:\s*\([^)]+\))?');
+    final match = timeReg.firstMatch(rawHours);
+    if (match != null) {
+      return match.group(0)!;
+    }
+
+    return rawHours;
+  }
+
+  List<Map<String, dynamic>> get _workplaces {
+    final jsonStr = widget.specialist['workplacesJson']?.toString() ?? widget.specialist['WorkplacesJson']?.toString();
+    if (jsonStr != null && jsonStr.isNotEmpty && jsonStr != '[]') {
+      try {
+        final List parsed = jsonDecode(jsonStr);
+        if (parsed.isNotEmpty) {
+          return parsed.map((e) {
+            final m = Map<String, dynamic>.from(e as Map);
+            final sName = m['salonName']?.toString() ?? 'Անհատ';
+            final rawWh = m['workingHours']?.toString() ?? '';
+            m['workingHours'] = _getCleanWorkingHours(sName, rawWh);
+            return m;
+          }).toList();
+        }
+      } catch (_) {}
+    }
+    final sName = widget.specialist['salonName']?.toString() ?? widget.specialist['SalonName']?.toString();
+    final sId = widget.specialist['salonId']?.toString() ?? widget.specialist['SalonId']?.toString();
+    final wh = widget.specialist['workingHours']?.toString() ?? widget.specialist['WorkingHours']?.toString() ?? '';
+
+    if (sName != null && sName.isNotEmpty && sName.toLowerCase() != 'null') {
+      if (sName.contains(',')) {
+        final parts = sName.split(',').map((p) => p.trim()).where((p) => p.isNotEmpty).toList();
+        if (parts.isNotEmpty) {
+          return parts.map((part) => {
+            'salonId': sId,
+            'salonName': part,
+            'workingHours': _getCleanWorkingHours(part, wh),
+          }).toList();
+        }
+      }
+      return [
+        {
+          'salonId': sId,
+          'salonName': sName,
+          'workingHours': _getCleanWorkingHours(sName, wh),
+        }
+      ];
+    }
+
+    return [
+      {
+        'salonId': sId,
+        'salonName': 'Անհատ',
+        'workingHours': _getCleanWorkingHours('Անհատ', wh),
+      }
+    ];
+  }
+
+  final List<Map<String, dynamic>> _dates = [];
+  DateTime _calendarMonth = DateTime(DateTime.now().year, DateTime.now().month);
+  List<BookingModel> _specialistBookings = [];
+  bool _isLoadingBookings = false;
+  bool _isBooking = false;
 
   String get _currentLang => LanguageController.instance.currentLanguage.code;
 
@@ -80,6 +168,198 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
     return val;
   }
 
+  String _getMonthName(int month) {
+    final lang = _currentLang;
+    if (lang == 'hy') {
+      const hy = ['Հունվար', 'Փետրվար', 'Մարտ', 'Ապրիլ', 'Մայիս', 'Հունիս', 'Հուլիս', 'Օգոստոս', 'Սեպտեմբեր', 'Հոկտեմբեր', 'Նոյեմբեր', 'Դեկտեմբեր'];
+      return hy[month - 1];
+    } else if (lang == 'ru') {
+      const ru = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+      return ru[month - 1];
+    }
+    const en = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    return en[month - 1];
+  }
+
+  String _getWeekdayName(DateTime date) {
+    final lang = _currentLang;
+    if (lang == 'hy') {
+      const hy = ['ԵՐԿ', 'ԵՐՔ', 'ՉՈՐ', 'ՀՆԳ', 'ՈՒՐ', 'ՇԲԹ', 'ԿԻՐ'];
+      return hy[date.weekday - 1];
+    } else if (lang == 'ru') {
+      const ru = ['ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ', 'ВС'];
+      return ru[date.weekday - 1];
+    }
+    const en = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+    return en[date.weekday - 1];
+  }
+
+  Future<void> _loadSpecialistBookings() async {
+    if (_isLoadingBookings) return;
+    setState(() {
+      _isLoadingBookings = true;
+    });
+
+    try {
+      final specId = widget.specialist['id']?.toString() ?? widget.specialist['Id']?.toString() ?? '';
+      if (specId.isNotEmpty) {
+        final bookings = await sl<BookingRemoteDataSource>().getSpecialistBookings(specId);
+        setState(() {
+          _specialistBookings = bookings;
+          _isLoadingBookings = false;
+        });
+      } else {
+        setState(() {
+          _isLoadingBookings = false;
+        });
+      }
+    } catch (e) {
+      setState(() {
+        _isLoadingBookings = false;
+      });
+      debugPrint('Failed to load specialist bookings: $e');
+    }
+  }
+
+  int _parseDurationMinutes(dynamic rawDuration) {
+    if (rawDuration == null) return 40;
+    if (rawDuration is int) return rawDuration;
+    if (rawDuration is double) return rawDuration.toInt();
+
+    final str = rawDuration.toString().trim();
+    if (str.isEmpty) return 40;
+
+    final directInt = int.tryParse(str);
+    if (directInt != null) return directInt;
+
+    final minMatch = RegExp(r'(\d+)\s*(?:min|mins|m)', caseSensitive: false).firstMatch(str);
+    if (minMatch != null) {
+      return int.parse(minMatch.group(1)!);
+    }
+
+    final hourMatch = RegExp(r'(\d+(?:\.\d+)?)\s*(?:hour|hours|h)', caseSensitive: false).firstMatch(str);
+    if (hourMatch != null) {
+      final hours = double.parse(hourMatch.group(1)!);
+      return (hours * 60).round();
+    }
+
+    final digitsOnly = str.replaceAll(RegExp(r'[^\d]'), '');
+    if (digitsOnly.isNotEmpty) {
+      return int.tryParse(digitsOnly) ?? 40;
+    }
+
+    return 40;
+  }
+
+  List<String> get _timeSlots {
+    final rawDuration = _selectedService['durationMinutes'] ??
+                        _selectedService['DurationMinutes'] ??
+                        _selectedService['duration'] ??
+                        _selectedService['Duration'];
+    final duration = _parseDurationMinutes(rawDuration);
+    
+    String startStr = '09:00';
+    String endStr = '18:00';
+
+    final activeWorkplace = _workplaces.isNotEmpty
+        ? _workplaces[_selectedWorkplaceIndex.clamp(0, _workplaces.length - 1)]
+        : null;
+    final wh = activeWorkplace?['workingHours'] ?? widget.specialist['workingHours'] ?? widget.specialist['WorkingHours'];
+    if (wh != null && wh.toString().isNotEmpty) {
+      final regExp = RegExp(r'(\d{1,2}:\d{2})\s*(?:-|to)\s*(\d{1,2}:\d{2})', caseSensitive: false);
+      final match = regExp.firstMatch(wh.toString());
+      if (match != null) {
+        startStr = match.group(1)!;
+        endStr = match.group(2)!;
+      }
+    }
+    
+    int startHour = 9;
+    int startMinute = 0;
+    try {
+      final startParts = startStr.split(':');
+      startHour = int.parse(startParts[0]);
+      startMinute = int.parse(startParts[1]);
+    } catch (_) {}
+    
+    int endHour = 18;
+    int endMinute = 0;
+    try {
+      final endParts = endStr.split(':');
+      endHour = int.parse(endParts[0]);
+      endMinute = int.parse(endParts[1]);
+    } catch (_) {}
+    
+    final startTotalMinutes = startHour * 60 + startMinute;
+    final endTotalMinutes = endHour * 60 + endMinute;
+    
+    final List<String> slots = [];
+    int currentMinutes = startTotalMinutes;
+    
+    while (currentMinutes + duration <= endTotalMinutes) {
+      final slotStart = currentMinutes;
+      final slotEnd = currentMinutes + duration;
+      
+      final sh = slotStart ~/ 60;
+      final sm = slotStart % 60;
+      final eh = slotEnd ~/ 60;
+      final em = slotEnd % 60;
+      
+      final startSlotStr = '${sh.toString().padLeft(2, '0')}:${sm.toString().padLeft(2, '0')}';
+      final endSlotStr = '${eh.toString().padLeft(2, '0')}:${em.toString().padLeft(2, '0')}';
+      
+      slots.add('$startSlotStr-$endSlotStr');
+      currentMinutes = slotEnd + 5;
+    }
+    
+    return slots;
+  }
+
+  bool _isTimeSlotAvailableForDate(String slot, DateTime date) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final targetDay = DateTime(date.year, date.month, date.day);
+    
+    if (targetDay.isBefore(today)) return false;
+    
+    // Check if slot is in the past for today
+    if (targetDay.year == today.year && targetDay.month == today.month && targetDay.day == today.day) {
+      try {
+        final parts = slot.split('-');
+        final startPart = parts[0].trim();
+        final timeParts = startPart.split(':');
+        final startHour = int.parse(timeParts[0]);
+        final startMinute = int.parse(timeParts[1]);
+        
+        if (startHour < now.hour) return false;
+        if (startHour == now.hour && startMinute <= now.minute) return false;
+      } catch (_) {}
+    }
+
+    // Check if slot overlaps with any existing booking for this date
+    final slotRange = TimeRange.parse(slot);
+    if (slotRange != null) {
+      final dayBookings = _specialistBookings.where((booking) {
+        final bDate = booking.bookingDate.toLocal();
+        return bDate.year == targetDay.year &&
+               bDate.month == targetDay.month &&
+               bDate.day == targetDay.day;
+      }).toList();
+
+      for (final b in dayBookings) {
+        final bRange = TimeRange.parse(b.timeSlot);
+        if (bRange != null) {
+          final isSafe = (slotRange.endMinutes + 5 <= bRange.startMinutes) || (slotRange.startMinutes >= bRange.endMinutes + 5);
+          if (!isSafe) {
+            return false; // Occupied / Booked slot
+          }
+        }
+      }
+    }
+
+    return true;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -93,6 +373,255 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
       _availableServices = List<Map<String, dynamic>>.from(widget.specialist['services']);
     }
     _selectedService = widget.specialist['selectedService'] ?? (_availableServices.isNotEmpty ? _availableServices[0] : {});
+
+    // Generate dates dynamically for 90 days (3 months)
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    _calendarMonth = DateTime(today.year, today.month);
+    final weekdays = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+    for (int i = 0; i < 90; i++) {
+      final day = today.add(Duration(days: i));
+      _dates.add({
+        'day': weekdays[day.weekday - 1],
+        'num': day.day.toString().padLeft(2, '0'),
+        'date': day,
+      });
+    }
+
+    // Load actual bookings
+    _loadSpecialistBookings();
+  }
+
+  int _getOrAddDateIndex(DateTime date) {
+    final targetDay = DateTime(date.year, date.month, date.day);
+    final idx = _dates.indexWhere((d) {
+      final dt = d['date'] as DateTime;
+      return dt.year == targetDay.year && dt.month == targetDay.month && dt.day == targetDay.day;
+    });
+    if (idx != -1) return idx;
+
+    final weekdays = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+    _dates.add({
+      'day': weekdays[targetDay.weekday - 1],
+      'num': targetDay.day.toString().padLeft(2, '0'),
+      'date': targetDay,
+    });
+    return _dates.length - 1;
+  }
+
+  void _previousMonth() {
+    final now = DateTime.now();
+    final currentMonthStart = DateTime(now.year, now.month);
+    final prev = DateTime(_calendarMonth.year, _calendarMonth.month - 1);
+    if (!prev.isBefore(currentMonthStart)) {
+      setState(() {
+        _calendarMonth = prev;
+      });
+    }
+  }
+
+  void _nextMonth() {
+    final now = DateTime.now();
+    final maxMonth = DateTime(now.year, now.month + 2); // 3 months max
+    final next = DateTime(_calendarMonth.year, _calendarMonth.month + 1);
+    if (!next.isAfter(maxMonth)) {
+      setState(() {
+        _calendarMonth = next;
+      });
+    }
+  }
+
+  Widget _buildCalendarSection() {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final currentMonthStart = DateTime(now.year, now.month);
+    final isPrevDisabled = !_calendarMonth.isAfter(currentMonthStart);
+    final maxMonth = DateTime(now.year, now.month + 2);
+    final isNextDisabled = !_calendarMonth.isBefore(maxMonth);
+
+    final daysInMonth = DateTime(_calendarMonth.year, _calendarMonth.month + 1, 1)
+        .subtract(const Duration(days: 1))
+        .day;
+    final firstWeekday = DateTime(_calendarMonth.year, _calendarMonth.month, 1).weekday;
+    final emptySlots = firstWeekday - 1;
+    final totalGridItems = emptySlots + daysInMonth;
+
+    final lang = _currentLang;
+    List<String> weekdayHeaders;
+    if (lang == 'hy') {
+      weekdayHeaders = ['Երկ', 'Երք', 'Չոր', 'Հնգ', 'Ուրբ', 'Շբթ', 'Կիր'];
+    } else if (lang == 'ru') {
+      weekdayHeaders = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+    } else {
+      weekdayHeaders = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    }
+
+    final selectedDate = _dates.isNotEmpty && _selectedDateIndex >= 0 && _selectedDateIndex < _dates.length
+        ? _dates[_selectedDateIndex]['date'] as DateTime
+        : null;
+
+    return Align(
+      alignment: Alignment.center,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 320),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                InkWell(
+                  onTap: isPrevDisabled ? null : _previousMonth,
+                  borderRadius: BorderRadius.circular(20),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4.0),
+                    child: Icon(
+                      Icons.chevron_left_rounded,
+                      color: isPrevDisabled ? Colors.grey[300] : Colors.grey[700],
+                      size: 22,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFB02A5B),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.calendar_today_outlined, color: Colors.white, size: 12),
+                      const SizedBox(width: 6),
+                      Text(
+                        '${_getMonthName(_calendarMonth.month)} ${_calendarMonth.year}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 4),
+                InkWell(
+                  onTap: isNextDisabled ? null : _nextMonth,
+                  borderRadius: BorderRadius.circular(20),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4.0),
+                    child: Icon(
+                      Icons.chevron_right_rounded,
+                      color: isNextDisabled ? Colors.grey[300] : Colors.grey[700],
+                      size: 22,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: weekdayHeaders
+                  .map(
+                    (w) => Expanded(
+                      child: Center(
+                        child: Text(
+                          w,
+                          style: TextStyle(
+                            color: Colors.grey[500],
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  )
+                  .toList(),
+            ),
+            const SizedBox(height: 6),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 7,
+                mainAxisSpacing: 6,
+                crossAxisSpacing: 6,
+                childAspectRatio: 1.0,
+              ),
+              itemCount: totalGridItems,
+              itemBuilder: (context, index) {
+                if (index < emptySlots) {
+                  return const SizedBox.shrink();
+                }
+                final dayNum = index - emptySlots + 1;
+                final cellDate = DateTime(_calendarMonth.year, _calendarMonth.month, dayNum);
+                final isPast = cellDate.isBefore(today);
+
+                final isSelected = selectedDate != null &&
+                    selectedDate.year == cellDate.year &&
+                    selectedDate.month == cellDate.month &&
+                    selectedDate.day == cellDate.day;
+
+                return InkWell(
+                  onTap: isPast
+                      ? null
+                      : () {
+                          setState(() {
+                            _selectedDateIndex = _getOrAddDateIndex(cellDate);
+                            _selectedTimeIndex = -1;
+                          });
+                        },
+                  borderRadius: BorderRadius.circular(24),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? AppColors.primary
+                          : (isPast ? Colors.transparent : Colors.white),
+                      shape: BoxShape.circle,
+                      boxShadow: isSelected
+                          ? [
+                              BoxShadow(
+                                color: AppColors.primary.withOpacity(0.3),
+                                blurRadius: 6,
+                                offset: const Offset(0, 2),
+                              ),
+                            ]
+                          : (isPast
+                              ? []
+                              : [
+                                  BoxShadow(
+                                    color: Colors.black.withOpacity(0.03),
+                                    blurRadius: 4,
+                                    offset: const Offset(0, 1),
+                                  ),
+                                ]),
+                      border: Border.all(
+                        color: isSelected
+                            ? AppColors.primary
+                            : (isPast ? Colors.transparent : Colors.grey[200]!),
+                        width: 1,
+                      ),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      '$dayNum',
+                      style: TextStyle(
+                        color: isSelected
+                            ? Colors.white
+                            : (isPast ? Colors.grey[300] : AppColors.textPrimary),
+                        fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _buildAvatar(String? urlOrBase64, {double width = 64, double height = 64}) {
@@ -140,58 +669,151 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
     );
   }
 
-  void _onConfirmBooking() {
-    final selectedDateStr = '${_dates[_selectedDateIndex]['day']} ${_dates[_selectedDateIndex]['num']}';
-    final selectedTimeStr = _timeSlots[_selectedTimeIndex];
-    final specName = _getLocalizedField(widget.specialist, 'name');
+  double _parsePrice(dynamic rawPrice) {
+    if (rawPrice == null) return 0.0;
+    if (rawPrice is num) return rawPrice.toDouble();
+    final str = rawPrice.toString();
+    final cleanStr = str.replaceAll(',', '').replaceAll(RegExp(r'[^\d.]'), '');
+    return double.tryParse(cleanStr) ?? 0.0;
+  }
 
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: const BoxDecoration(
-                color: Color(0xFFE8F5E9),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.check_circle_rounded, color: Colors.green, size: 48),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              _t('bookingSuccess'),
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.textPrimary),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '$specName\n$selectedDateStr • $selectedTimeStr',
-              style: TextStyle(fontSize: 13, color: Colors.grey[700]),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 20),
-            SizedBox(
-              width: double.infinity,
-              height: 44,
-              child: ElevatedButton(
-                onPressed: () {
-                  Navigator.pop(ctx);
-                  Navigator.pop(context);
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+  void _onConfirmBooking() async {
+    if (_selectedTimeIndex < 0 || _selectedTimeIndex >= _timeSlots.length) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Խնդրում ենք ընտրել ժամը')),
+      );
+      return;
+    }
+
+    final selectedDateObj = _dates[_selectedDateIndex];
+    final selectedDate = selectedDateObj['date'] as DateTime;
+    final selectedTimeStr = _timeSlots[_selectedTimeIndex];
+
+    if (!_isTimeSlotAvailableForDate(selectedTimeStr, selectedDate)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Այս ժամը զբաղված է')),
+      );
+      return;
+    }
+
+    setState(() {
+      _isBooking = true;
+    });
+
+    try {
+      final rawSpecId = widget.specialist['id']?.toString() ?? widget.specialist['Id']?.toString() ?? '';
+      String specId = rawSpecId;
+      final isGuid = RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$').hasMatch(specId);
+      if (!isGuid) {
+        specId = '00000000-0000-0000-0000-000000000001';
+      }
+
+      final hyTitle = _getLocalizedField(_selectedService, 'titleHy');
+      final serviceName = hyTitle.isNotEmpty
+          ? hyTitle
+          : (_selectedService['titleEn'] ?? _selectedService['titleHy'] ?? _selectedService['name'] ?? 'Ծառայություն').toString();
+      
+      final price = _parsePrice(_selectedService['price'] ?? _selectedService['Price']);
+      final rawDur = _selectedService['durationMinutes'] ?? _selectedService['DurationMinutes'] ?? _selectedService['duration'] ?? _selectedService['Duration'];
+      final duration = _parseDurationMinutes(rawDur);
+
+      final activeWorkplace = _workplaces.isNotEmpty
+          ? _workplaces[_selectedWorkplaceIndex.clamp(0, _workplaces.length - 1)]
+          : null;
+
+      String? salonId = activeWorkplace?['salonId']?.toString() ?? widget.specialist['salonId']?.toString() ?? widget.specialist['SalonId']?.toString();
+      if (salonId != null && salonId.isNotEmpty) {
+        final isSalonGuid = RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$').hasMatch(salonId);
+        if (!isSalonGuid) salonId = null;
+      } else {
+        salonId = null;
+      }
+      final locSalonName = _getLocalizedField(widget.specialist, 'salonName');
+      final salonName = activeWorkplace?['salonName']?.toString() ??
+          (locSalonName.isNotEmpty
+              ? locSalonName
+              : (widget.specialist['salonName']?.toString() ?? widget.specialist['SalonName']?.toString() ?? 'Անհատ'));
+      final specName = _getLocalizedField(widget.specialist, 'name').isNotEmpty
+          ? _getLocalizedField(widget.specialist, 'name')
+          : (widget.specialist['name']?.toString() ?? 'Specialist');
+
+      await sl<BookingRemoteDataSource>().createBooking(
+        specialistId: specId,
+        specialistName: specName,
+        serviceName: serviceName,
+        price: price,
+        durationMinutes: duration,
+        bookingDate: selectedDate,
+        timeSlot: selectedTimeStr,
+        salonId: salonId,
+        salonName: salonName,
+      );
+
+      await _loadSpecialistBookings();
+
+      setState(() {
+        _isBooking = false;
+      });
+
+      final selectedDateStr = '${selectedDateObj['day']} ${selectedDateObj['num']}';
+
+      if (!mounted) return;
+
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: const BoxDecoration(
+                  color: Color(0xFFE8F5E9),
+                  shape: BoxShape.circle,
                 ),
-                child: const Text('OK', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                child: const Icon(Icons.check_circle_rounded, color: Colors.green, size: 48),
               ),
-            ),
-          ],
+              const SizedBox(height: 16),
+              Text(
+                _t('bookingSuccess') ?? 'Ամրագրումը հաջողությամբ կատարվել է',
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.textPrimary),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '$specName\n$selectedDateStr • $selectedTimeStr',
+                style: TextStyle(fontSize: 13, color: Colors.grey[700]),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                height: 44,
+                child: ElevatedButton(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    Navigator.pop(context);
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                  child: const Text('OK', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
-    );
+      );
+    } catch (e) {
+      setState(() {
+        _isBooking = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Ամրագրումը ձախողվեց. $e')),
+      );
+    }
   }
 
   @override
@@ -205,6 +827,12 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
     final serviceTitle = _currentLang == 'en'
         ? (_selectedService['titleEn'] ?? _selectedService['titleHy'])
         : (_currentLang == 'ru' ? (_selectedService['titleRu'] ?? _selectedService['titleHy']) : _selectedService['titleHy']);
+
+    final activeWorkplace = _workplaces.isNotEmpty
+        ? _workplaces[_selectedWorkplaceIndex.clamp(0, _workplaces.length - 1)]
+        : null;
+    final activeWorkplaceName = activeWorkplace?['salonName']?.toString() ?? 'Անհատ';
+    final activeWorkplaceHours = activeWorkplace?['workingHours']?.toString() ?? '';
 
     return Scaffold(
       backgroundColor: const Color(0xFFF9F9FF),
@@ -294,6 +922,62 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
                       ),
                     ),
 
+                    if (_workplaces.isNotEmpty) ...[
+                      const SizedBox(height: 20),
+                      const Text(
+                        'Ընտրեք Աշխատավայրը / Սրահը',
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textPrimary),
+                      ),
+                      const SizedBox(height: 8),
+                      InkWell(
+                        onTap: _showSelectWorkplacePicker,
+                        borderRadius: BorderRadius.circular(16),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: Colors.grey[200]!),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                _isIndependentWorkplace(activeWorkplaceName)
+                                    ? Icons.person_outline_rounded
+                                    : Icons.storefront_outlined,
+                                color: AppColors.primary,
+                                size: 22,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      activeWorkplaceName,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 14,
+                                        color: AppColors.textPrimary,
+                                      ),
+                                    ),
+                                    if (activeWorkplaceHours.isNotEmpty) ...[
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        activeWorkplaceHours,
+                                        style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                              Icon(Icons.keyboard_arrow_down_rounded, color: Colors.grey[500]),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+
                     const SizedBox(height: 20),
 
                     Text(
@@ -346,93 +1030,12 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
                     const SizedBox(height: 20),
 
                     // Select Date Section
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          _t('selectDate'),
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textPrimary),
-                        ),
-                        Row(
-                          children: [
-                            Text(
-                              'June 2024',
-                              style: TextStyle(color: Colors.grey[600], fontSize: 12, fontWeight: FontWeight.w600),
-                            ),
-                            Icon(Icons.chevron_right_rounded, color: Colors.grey[600], size: 18),
-                          ],
-                        ),
-                      ],
+                    Text(
+                      _t('selectDate'),
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textPrimary),
                     ),
-                    const SizedBox(height: 10),
-
-                    // Date Picker Horizontal Strip
-                    SizedBox(
-                      height: 72,
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: _dates.length,
-                        separatorBuilder: (_, __) => const SizedBox(width: 8),
-                        itemBuilder: (ctx, i) {
-                          final isSelected = _selectedDateIndex == i;
-                          final dateObj = _dates[i];
-
-                          return InkWell(
-                            onTap: () => setState(() => _selectedDateIndex = i),
-                            borderRadius: BorderRadius.circular(16),
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 200),
-                              width: 52,
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              decoration: BoxDecoration(
-                                color: isSelected ? AppColors.primary : Colors.white,
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(
-                                  color: isSelected ? AppColors.primary : Colors.grey[200]!,
-                                ),
-                                boxShadow: isSelected
-                                    ? [
-                                        BoxShadow(
-                                          color: AppColors.primary.withOpacity(0.3),
-                                          blurRadius: 10,
-                                          offset: const Offset(0, 4),
-                                        ),
-                                      ]
-                                    : [
-                                        BoxShadow(
-                                          color: Colors.black.withOpacity(0.02),
-                                          blurRadius: 4,
-                                          offset: const Offset(0, 2),
-                                        ),
-                                      ],
-                              ),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    dateObj['day']!,
-                                    style: TextStyle(
-                                      color: isSelected ? Colors.white70 : Colors.grey[500],
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    dateObj['num']!,
-                                    style: TextStyle(
-                                      color: isSelected ? Colors.white : AppColors.textPrimary,
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
+                    const SizedBox(height: 12),
+                    _buildCalendarSection(),
 
                     const SizedBox(height: 24),
 
@@ -443,50 +1046,77 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
                     ),
                     const SizedBox(height: 10),
 
-                    // Time Slots Grid
-                    Wrap(
-                      spacing: 10,
-                      runSpacing: 10,
-                      children: List.generate(_timeSlots.length, (i) {
-                        final isSelected = _selectedTimeIndex == i;
-                        final timeStr = _timeSlots[i];
-
-                        return InkWell(
-                          onTap: () => setState(() => _selectedTimeIndex = i),
-                          borderRadius: BorderRadius.circular(12),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
-                            width: (MediaQuery.of(context).size.width - 62) / 4,
-                            height: 42,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: isSelected ? AppColors.primary : Colors.white,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: isSelected ? AppColors.primary : Colors.grey[200]!,
-                              ),
-                              boxShadow: isSelected
-                                  ? [
-                                      BoxShadow(
-                                        color: AppColors.primary.withOpacity(0.3),
-                                        blurRadius: 8,
-                                        offset: const Offset(0, 3),
-                                      ),
-                                    ]
-                                  : [],
-                            ),
-                            child: Text(
-                              timeStr,
-                              style: TextStyle(
-                                color: isSelected ? Colors.white : AppColors.textPrimary,
-                                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                                fontSize: 12,
-                              ),
-                            ),
+                    // Time Slots Grid or Loading state
+                    if (_isLoadingBookings)
+                      const Center(
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(vertical: 20.0),
+                          child: CircularProgressIndicator(color: AppColors.primary),
+                        ),
+                      )
+                    else if (_timeSlots.isEmpty)
+                      const Center(
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(vertical: 20.0),
+                          child: Text(
+                            'Աշխատանքային ժամերից դուրս',
+                            style: TextStyle(color: Colors.grey, fontSize: 13),
                           ),
-                        );
-                      }),
-                    ),
+                        ),
+                      )
+                    else
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 10,
+                        children: List.generate(_timeSlots.length, (i) {
+                          final isSelected = _selectedTimeIndex == i;
+                          final timeStr = _timeSlots[i];
+                          final activeDate = _dates.isNotEmpty ? _dates[_selectedDateIndex]['date'] as DateTime : DateTime.now();
+                          final isAvailable = _isTimeSlotAvailableForDate(timeStr, activeDate);
+
+                          return InkWell(
+                            onTap: isAvailable ? () => setState(() => _selectedTimeIndex = i) : null,
+                            borderRadius: BorderRadius.circular(12),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 200),
+                              width: (MediaQuery.of(context).size.width - 62) / 4,
+                              height: 42,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: isSelected 
+                                    ? AppColors.primary 
+                                    : (isAvailable ? Colors.white : Colors.grey[100]),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: isSelected 
+                                      ? AppColors.primary 
+                                      : (isAvailable ? Colors.grey[200]! : Colors.transparent),
+                                ),
+                                boxShadow: isSelected
+                                    ? [
+                                        BoxShadow(
+                                          color: AppColors.primary.withOpacity(0.3),
+                                          blurRadius: 8,
+                                          offset: const Offset(0, 3),
+                                        ),
+                                      ]
+                                    : [],
+                              ),
+                              child: Text(
+                                timeStr,
+                                style: TextStyle(
+                                  color: isSelected 
+                                      ? Colors.white 
+                                      : (isAvailable ? AppColors.textPrimary : Colors.grey[400]),
+                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                  fontSize: 12,
+                                  decoration: isAvailable ? TextDecoration.none : TextDecoration.lineThrough,
+                                ),
+                              ),
+                            ),
+                          );
+                        }),
+                      ),
                   ],
                 ),
               ),
@@ -509,7 +1139,7 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
                 width: double.infinity,
                 height: 50,
                 child: ElevatedButton(
-                  onPressed: _onConfirmBooking,
+                  onPressed: _isBooking ? null : _onConfirmBooking,
                   style: ElevatedButton.styleFrom(
                     padding: EdgeInsets.zero,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
@@ -524,13 +1154,87 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
                     ),
                     child: Container(
                       alignment: Alignment.center,
-                      child: Text(
-                        _t('continueBtn'),
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15, letterSpacing: 0.5),
-                      ),
+                      child: _isBooking
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                            )
+                          : Text(
+                              _t('continueBtn') ?? 'Շարունակել',
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15, letterSpacing: 0.5),
+                            ),
                     ),
                   ),
                 ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showSelectWorkplacePicker() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => Container(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(2)),
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Ընտրեք Աշխատավայրը / Սրահը',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.textPrimary),
+            ),
+            const SizedBox(height: 12),
+            Flexible(
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: _workplaces.length,
+                separatorBuilder: (_, __) => const Divider(height: 1),
+                itemBuilder: (ctx, i) {
+                  final wp = _workplaces[i];
+                  final isSelected = _selectedWorkplaceIndex == i;
+                  final sName = wp['salonName']?.toString() ?? 'Անհատ';
+                  final wHours = wp['workingHours']?.toString() ?? '';
+
+                  return ListTile(
+                    onTap: () {
+                      setState(() {
+                        _selectedWorkplaceIndex = i;
+                        _selectedTimeIndex = -1;
+                      });
+                      Navigator.pop(ctx);
+                    },
+                    leading: Icon(
+                      _isIndependentWorkplace(sName) ? Icons.person_outline_rounded : Icons.storefront_outlined,
+                      color: isSelected ? AppColors.primary : Colors.grey[600],
+                    ),
+                    title: Text(
+                      sName,
+                      style: TextStyle(
+                        fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                        color: isSelected ? AppColors.primary : AppColors.textPrimary,
+                        fontSize: 14,
+                      ),
+                    ),
+                    subtitle: wHours.isNotEmpty
+                        ? Text(wHours, style: TextStyle(fontSize: 12, color: Colors.grey[600]))
+                        : null,
+                    trailing: isSelected ? const Icon(Icons.check_circle_rounded, color: AppColors.primary) : null,
+                  );
+                },
               ),
             ),
           ],
@@ -587,7 +1291,10 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
 
                         return ListTile(
                           onTap: () {
-                            setState(() => _selectedService = s);
+                            setState(() {
+                              _selectedService = s;
+                              _selectedTimeIndex = -1;
+                            });
                             Navigator.pop(ctx);
                           },
                           title: Text(
@@ -893,5 +1600,37 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
         ],
       ),
     );
+  }
+}
+
+class TimeRange {
+  final int startMinutes;
+  final int endMinutes;
+
+  const TimeRange(this.startMinutes, this.endMinutes);
+
+  static TimeRange? parse(String slot) {
+    try {
+      final parts = slot.split('-');
+      if (parts.length != 2) return null;
+
+      final startParts = parts[0].trim().split(':');
+      final endParts = parts[1].trim().split(':');
+
+      final startH = int.parse(startParts[0]);
+      final startM = int.parse(startParts[1]);
+      final endH = int.parse(endParts[0]);
+      final endM = int.parse(endParts[1]);
+
+      return TimeRange(startH * 60 + startM, endH * 60 + endM);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  bool overlaps(TimeRange other) {
+    final maxStart = startMinutes > other.startMinutes ? startMinutes : other.startMinutes;
+    final minEnd = endMinutes < other.endMinutes ? endMinutes : other.endMinutes;
+    return maxStart < minEnd;
   }
 }

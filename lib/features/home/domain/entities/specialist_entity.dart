@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:equatable/equatable.dart';
 
 class SpecialistEntity extends Equatable {
@@ -48,6 +49,92 @@ class SpecialistEntity extends Equatable {
     this.bioRu,
     this.rawJson = const {},
   });
+
+  String get workplacesJson => rawJson['workplacesJson']?.toString() ?? rawJson['WorkplacesJson']?.toString() ?? '[]';
+
+  String _getCleanWorkingHours(String salonName, String rawHours) {
+    if (rawHours.isEmpty) return '10:00 - 22:00';
+    if (!rawHours.contains('|') && !rawHours.contains(': ')) {
+      return rawHours;
+    }
+
+    final parts = rawHours.split('|');
+    for (final part in parts) {
+      final trimmed = part.trim();
+      final lowerPart = trimmed.toLowerCase();
+      final lowerName = salonName.toLowerCase();
+
+      final isMatch = lowerPart.contains(lowerName) ||
+          (lowerName.contains('անկախ') && lowerPart.contains('անկախ')) ||
+          (lowerName.contains('անհատ') && lowerPart.contains('անհատ')) ||
+          (lowerName.contains('luna') && lowerPart.contains('luna')) ||
+          (lowerName.contains('արևիկ') && lowerPart.contains('արևիկ'));
+
+      if (isMatch) {
+        if (trimmed.contains(':')) {
+          final colonIdx = trimmed.indexOf(':');
+          return trimmed.substring(colonIdx + 1).trim();
+        }
+        return trimmed;
+      }
+    }
+
+    if (rawHours.contains(':')) {
+      final colonIdx = rawHours.indexOf(':');
+      final textAfterColon = rawHours.substring(colonIdx + 1).trim();
+      final timeRegExp = RegExp(r'\d{1,2}:\d{2}\s*(?:-|to)\s*\d{1,2}:\d{2}');
+      if (timeRegExp.hasMatch(textAfterColon)) {
+        return textAfterColon;
+      }
+    }
+
+    final timeReg = RegExp(r'\d{1,2}:\d{2}\s*(?:-|to)\s*\d{1,2}:\d{2}(?:\s*\([^)]+\))?');
+    final match = timeReg.firstMatch(rawHours);
+    if (match != null) {
+      return match.group(0)!;
+    }
+
+    return rawHours;
+  }
+
+  List<Map<String, dynamic>> get workplaces {
+    final jsonStr = workplacesJson;
+    if (jsonStr.isNotEmpty && jsonStr != '[]') {
+      try {
+        final List parsed = jsonDecode(jsonStr);
+        if (parsed.isNotEmpty) {
+          return parsed.map((e) {
+            final m = Map<String, dynamic>.from(e as Map);
+            final sName = m['salonName']?.toString() ?? 'Անհատ';
+            final rawWh = m['workingHours']?.toString() ?? '';
+            m['workingHours'] = _getCleanWorkingHours(sName, rawWh);
+            return m;
+          }).toList();
+        }
+      } catch (_) {}
+    }
+    final rawWh = workingHours ?? '';
+    if (salonName != null && salonName!.isNotEmpty && salonName!.toLowerCase() != 'null') {
+      if (salonName!.contains(',')) {
+        final parts = salonName!.split(',').map((p) => p.trim()).where((p) => p.isNotEmpty).toList();
+        if (parts.isNotEmpty) {
+          final sId = rawJson['salonId']?.toString() ?? rawJson['SalonId']?.toString();
+          return parts.map((part) => {
+            'salonId': sId,
+            'salonName': part,
+            'workingHours': _getCleanWorkingHours(part, rawWh),
+          }).toList();
+        }
+      }
+    }
+    return [
+      {
+        'salonId': rawJson['salonId']?.toString() ?? rawJson['SalonId']?.toString(),
+        'salonName': (salonName != null && salonName!.isNotEmpty && salonName!.toLowerCase() != 'null') ? salonName : 'Անհատ',
+        'workingHours': _getCleanWorkingHours(salonName ?? 'Անհատ', rawWh),
+      }
+    ];
+  }
 
   @override
   List<Object?> get props => [

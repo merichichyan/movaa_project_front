@@ -7,6 +7,7 @@ import '../../features/auth/domain/usecases/register_usecase.dart';
 import '../../features/auth/domain/usecases/verify_otp_usecase.dart';
 
 import '../../features/home/data/datasources/home_remote_datasource.dart';
+import '../../features/home/data/datasources/booking_remote_datasource.dart';
 import '../../features/home/data/repositories/home_repository_impl.dart';
 import '../../features/home/domain/repositories/home_repository.dart';
 import '../../features/home/domain/usecases/get_categories_usecase.dart';
@@ -44,6 +45,9 @@ Future<void> initDependencies() async {
   );
   sl.registerLazySingleton<HomeRemoteDataSource>(
     () => HomeRemoteDataSourceImpl(dioClient: sl()),
+  );
+  sl.registerLazySingleton<BookingRemoteDataSource>(
+    () => BookingRemoteDataSourceImpl(dioClient: sl()),
   );
 
   // 4. Repository Implementations

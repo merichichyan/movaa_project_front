@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:movaa_project_front/features/home/data/datasources/booking_remote_datasource.dart';
+import 'package:movaa_project_front/features/home/data/models/booking_model.dart';
 import '../../../core/di/injection_container.dart';
 import '../../../core/l10n/app_dictionary.dart';
 import '../../../core/l10n/language_controller.dart';
@@ -37,12 +39,42 @@ class _HomePageContent extends StatefulWidget {
 
 class _HomePageContentState extends State<_HomePageContent> {
   String? _userName;
+  List<BookingModel> _userBookings = [];
+  bool _isLoadingUserBookings = false;
 
   @override
   void initState() {
     super.initState();
     LanguageController.instance.addListener(_onLanguageChanged);
     _loadUserData();
+  }
+
+  Future<void> _loadUserBookings() async {
+    final userData = await AuthTokenService.getUserData();
+    final userId = userData?['id']?.toString() ?? userData?['userId']?.toString() ?? '';
+    if (userId.isEmpty) {
+      setState(() {
+        _userBookings = [];
+        _isLoadingUserBookings = false;
+      });
+      return;
+    }
+
+    setState(() => _isLoadingUserBookings = true);
+    try {
+      final bookings = await sl<BookingRemoteDataSource>().getUserBookings();
+      if (mounted) {
+        setState(() {
+          _userBookings = bookings;
+          _isLoadingUserBookings = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoadingUserBookings = false);
+      }
+      debugPrint('Failed to load user bookings: $e');
+    }
   }
 
   void _loadUserData() async {
@@ -52,10 +84,11 @@ class _HomePageContentState extends State<_HomePageContent> {
       final name = userData['fullName'] ?? userData['name'] ?? userData['phone'];
       if (name != null && name.toString().trim().isNotEmpty) {
         setState(() {
-          _userName = name.toString().trim();
+          _userName = name.toString();
         });
       }
     }
+    _loadUserBookings();
   }
 
   @override
@@ -911,7 +944,7 @@ class _HomePageContentState extends State<_HomePageContent> {
                                           scrollDirection: Axis.horizontal,
                                           itemCount: filteredSalons.length > 5 ? 5 : filteredSalons.length,
                                           separatorBuilder: (_, __) => const SizedBox(width: 14),
-                                          itemBuilder: (ctx, i) => _buildSalonCard(filteredSalons[i], width: 160),
+                                          itemBuilder: (ctx, i) => _buildSalonCard(filteredSalons[i], width: 260),
                                         ),
                                       ),
                           ),
@@ -969,7 +1002,7 @@ class _HomePageContentState extends State<_HomePageContent> {
                                         ),
                                       )
                                     : SizedBox(
-                                        height: 155,
+                                        height: 115,
                                         child: ListView.separated(
                                           padding: const EdgeInsets.symmetric(horizontal: 16),
                                           scrollDirection: Axis.horizontal,
@@ -1206,63 +1239,143 @@ class _HomePageContentState extends State<_HomePageContent> {
     );
   }
 
+  String _formatBookingDate(DateTime date) {
+    final lang = _currentLang;
+    if (lang == 'hy') {
+      const hyMonths = ['Հնվ', 'Փտր', 'Մրտ', 'Ապր', 'Մյս', 'Հնս', 'Հլս', 'Օգս', 'Սպտ', 'Հոկ', 'Նոյ', 'Դեկ'];
+      return '${hyMonths[date.month - 1]} ${date.day}, ${date.year}';
+    } else if (lang == 'ru') {
+      const ruMonths = ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек'];
+      return '${date.day} ${ruMonths[date.month - 1]}, ${date.year}';
+    }
+    const enMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return '${enMonths[date.month - 1]} ${date.day}, ${date.year}';
+  }
+
   Widget _buildSpecialistListItem(Map<String, dynamic> sp, [List<dynamic>? remoteCategories]) {
     String name = _getLocalizedField(sp, 'name');
-    if (name.isEmpty) name = _t(sp['name']?.toString() ?? 'Anna Harutyunyan');
+    if (name.isEmpty) name = sp['name']?.toString() ?? 'Specialist';
 
     String jobTitleStr = _getLocalizedField(sp, 'jobTitle');
     if (jobTitleStr.isEmpty) jobTitleStr = sp['jobTitle']?.toString() ?? 'Hair stylist';
 
+    final specId = sp['id']?.toString() ?? '';
+    final initialLetter = name.trim().isNotEmpty ? name.trim()[0].toUpperCase() : 'S';
+
+    String priceStr = '';
+    if (sp['services'] is List && (sp['services'] as List).isNotEmpty) {
+      final s0 = (sp['services'] as List).first;
+      if (s0 is Map && s0['price'] != null) {
+        priceStr = s0['price'].toString();
+      }
+    }
+    if (priceStr.isEmpty && sp['price'] != null) {
+      priceStr = sp['price'].toString();
+    }
+    if (priceStr.isEmpty) priceStr = '\$50';
+    if (!priceStr.startsWith('\$') && !priceStr.toLowerCase().contains('amd')) {
+      priceStr = '\$$priceStr';
+    }
+
+    final circleColors = [
+      const Color(0xFFFDE8EF),
+      const Color(0xFFFFF0E6),
+      const Color(0xFFF3E8FF),
+      const Color(0xFFE8F5E9),
+    ];
+    final textColors = [
+      const Color(0xFFD81B60),
+      const Color(0xFFE65100),
+      const Color(0xFF7B1FA2),
+      const Color(0xFF2E7D32),
+    ];
+    final colorIdx = (specId.hashCode.abs()) % circleColors.length;
+
     return GestureDetector(
       onTap: () => _showSpecialistDetails(sp),
-      child: SizedBox(
-        width: 105,
-        child: Column(
+      child: Container(
+        width: 210,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: const Color(0xFFF0EFF5)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.03),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: Row(
           children: [
-            Container(
-              width: 76,
-              height: 76,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.06),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
+            ClipOval(
+              child: SizedBox(
+                width: 52,
+                height: 52,
+                child: (sp['avatarUrl'] != null && sp['avatarUrl'].toString().trim().isNotEmpty)
+                    ? _buildImage(sp['avatarUrl'], width: 52, height: 52, icon: Icons.person_rounded)
+                    : Container(
+                        color: circleColors[colorIdx],
+                        child: Center(
+                          child: Text(
+                            initialLetter,
+                            style: TextStyle(
+                              color: textColors[colorIdx],
+                              fontWeight: FontWeight.bold,
+                              fontSize: 20,
+                            ),
+                          ),
+                        ),
+                      ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.textPrimary),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    jobTitleStr,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: Colors.grey[500], fontSize: 11, fontWeight: FontWeight.w400),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    priceStr,
+                    style: const TextStyle(
+                      color: Color(0xFFD81B60),
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                    ),
                   ),
                 ],
               ),
-              child: ClipOval(
-                child: _buildImage(sp['avatarUrl'], width: 76, height: 76, icon: Icons.person_rounded),
-              ),
             ),
-            const SizedBox(height: 8),
-            Text(
-              name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: AppColors.textPrimary),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              jobTitleStr,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey[600], fontSize: 10, fontWeight: FontWeight.w500),
-            ),
-            const SizedBox(height: 3),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.star_rounded, color: Colors.amber, size: 13),
-                const SizedBox(width: 2),
-                Text(
-                  '${sp['rating'] ?? 5.0}',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: AppColors.textPrimary),
-                ),
-              ],
+            const SizedBox(width: 4),
+            AnimatedBuilder(
+              animation: FavoritesService.instance,
+              builder: (context, _) {
+                final isFav = FavoritesService.instance.isSpecialistFavorite(specId);
+                return GestureDetector(
+                  onTap: () => FavoritesService.instance.toggleSpecialistFavorite(specId),
+                  child: Icon(
+                    isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                    color: isFav ? Colors.red : Colors.grey[400],
+                    size: 20,
+                  ),
+                );
+              },
             ),
           ],
         ),
@@ -1270,19 +1383,287 @@ class _HomePageContentState extends State<_HomePageContent> {
     );
   }
 
-  Widget _buildBookingsTab() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(Icons.calendar_today_rounded, size: 64, color: Colors.grey),
-          const SizedBox(height: 12),
-          Text(
-            _t('noBookings') ?? 'Ամրագրումներ չեն գտնվել',
-            style: const TextStyle(color: Colors.grey, fontSize: 15, fontWeight: FontWeight.w500),
+  Widget _buildBookingCard(BookingModel booking) {
+    final formattedDate = _formatBookingDate(booking.bookingDate);
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: const Color(0xFFF0EFF5)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.03),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                booking.specialistName,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 16,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                decoration: BoxDecoration(
+                  color: booking.isNoShow ? Colors.grey[200] : const Color(0xFFFDE8EF),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Text(
+                  booking.isNoShow ? 'Չներկայացած' : 'Հաստատված',
+                  style: TextStyle(
+                    color: booking.isNoShow ? Colors.grey[700] : const Color(0xFFD81B60),
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 6),
+
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                booking.serviceName,
+                style: TextStyle(
+                  color: Colors.grey[600],
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              Builder(
+                builder: (context) {
+                  final hasSalon = booking.salonName != null &&
+                      booking.salonName!.trim().isNotEmpty &&
+                      booking.salonName!.trim().toLowerCase() != 'null';
+                  final badgeText = hasSalon ? booking.salonName!.trim() : _t('independentBooking');
+                  final badgeIcon = hasSalon ? Icons.storefront_outlined : Icons.person_outline_rounded;
+                  return Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF5F5F7),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFEBEBEF)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(badgeIcon, size: 12, color: Colors.grey[600]),
+                        const SizedBox(width: 4),
+                        Text(
+                          badgeText,
+                          style: TextStyle(color: Colors.grey[700], fontSize: 11, fontWeight: FontWeight.w500),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 14),
+            child: Divider(color: Color(0xFFF0EFF5), height: 1),
+          ),
+
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.calendar_today_outlined, size: 15, color: Colors.grey[600]),
+                      const SizedBox(width: 6),
+                      Text(
+                        formattedDate,
+                        style: TextStyle(color: Colors.grey[700], fontSize: 13, fontWeight: FontWeight.w500),
+                      ),
+                      const SizedBox(width: 14),
+                      Icon(Icons.access_time_rounded, size: 15, color: Colors.grey[600]),
+                      const SizedBox(width: 6),
+                      Text(
+                        booking.timeSlot,
+                        style: TextStyle(color: Colors.grey[700], fontSize: 13, fontWeight: FontWeight.w500),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Icon(Icons.timer_outlined, size: 15, color: Colors.grey[600]),
+                      const SizedBox(width: 6),
+                      Text(
+                        '${booking.durationMinutes} րոպե',
+                        style: TextStyle(color: Colors.grey[700], fontSize: 13, fontWeight: FontWeight.w500),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              Text(
+                '\$${booking.price.toInt()}',
+                style: const TextStyle(
+                  color: Color(0xFFD81B60),
+                  fontWeight: FontWeight.w900,
+                  fontSize: 18,
+                ),
+              ),
+            ],
+          ),
+
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 14),
+            child: Divider(color: Color(0xFFF0EFF5), height: 1),
+          ),
+
+          GestureDetector(
+            onTap: () => _confirmCancelBooking(booking.id),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: const [
+                Icon(Icons.cancel_outlined, color: Colors.red, size: 18),
+                SizedBox(width: 6),
+                Text(
+                  'Չեղարկել ամրագրումը',
+                  style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold, fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmCancelBooking(String bookingId) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('Չեղարկել ամրագրումը', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        content: const Text('Վստա՞հ եք, որ ցանկանում եք չեղարկել այս ամրագրումը։'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Ոչ', style: TextStyle(color: Colors.grey)),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              try {
+                await sl<BookingRemoteDataSource>().cancelBooking(bookingId);
+                _loadUserBookings();
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Ամրագրումը չեղարկվեց')),
+                  );
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Չեղարկումը ձախողվեց: $e')),
+                  );
+                }
+              }
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            child: const Text('Այո, չեղարկել', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBookingsTab() {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const SizedBox(width: 36),
+              Text(
+                _t('navBookings'),
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+              ),
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: const Color(0xFFF0EFF5)),
+                  boxShadow: [
+                    BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 6, offset: const Offset(0, 2)),
+                  ],
+                ),
+                child: const Center(
+                  child: Text('🇦🇲', style: TextStyle(fontSize: 18)),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: _isLoadingUserBookings
+              ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+              : _userBookings.isEmpty
+                  ? RefreshIndicator(
+                      onRefresh: _loadUserBookings,
+                      color: AppColors.primary,
+                      child: SingleChildScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.symmetric(vertical: 80.0),
+                        child: Center(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Icon(Icons.calendar_today_rounded, size: 64, color: Colors.grey),
+                              const SizedBox(height: 12),
+                              Text(
+                                _t('noBookings') ?? 'Ամրագրումներ չեն գտնվել',
+                                style: const TextStyle(color: Colors.grey, fontSize: 15, fontWeight: FontWeight.w500),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    )
+                  : RefreshIndicator(
+                      onRefresh: _loadUserBookings,
+                      color: AppColors.primary,
+                      child: ListView.separated(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 80),
+                        itemCount: _userBookings.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 16),
+                        itemBuilder: (ctx, i) => _buildBookingCard(_userBookings[i]),
+                      ),
+                    ),
+        ),
+      ],
     );
   }
 

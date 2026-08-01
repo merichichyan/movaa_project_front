@@ -15,6 +15,8 @@ class LanguageModel {
     required this.locale,
   });
 
+  String get languageCode => code;
+
   static const List<LanguageModel> supportedLanguages = [
     LanguageModel(
       code: 'hy',

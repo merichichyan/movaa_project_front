@@ -10,6 +10,11 @@ class AppDictionary {
       'en': 'Specialist',
       'ru': 'Мастер',
     },
+    'independentBooking': {
+      'hy': 'Անհատ',
+      'en': 'Independent',
+      'ru': 'Частный',
+    },
     'hello': {
       'hy': 'Ողջույն',
       'en': 'Hello',
