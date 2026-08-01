@@ -11,12 +11,14 @@ abstract class BookingRemoteDataSource {
     required int durationMinutes,
     required DateTime bookingDate,
     required String timeSlot,
+    String? serviceId,
     String? specialistName,
     String? salonId,
     String? salonName,
   });
 
   Future<List<BookingModel>> getSpecialistBookings(String specialistId);
+  Future<List<BookingModel>> getSalonBookings(String salonId);
   Future<List<BookingModel>> getUserBookings();
   Future<void> cancelBooking(String bookingId);
 }
@@ -34,6 +36,7 @@ class BookingRemoteDataSourceImpl implements BookingRemoteDataSource {
     required int durationMinutes,
     required DateTime bookingDate,
     required String timeSlot,
+    String? serviceId,
     String? specialistName,
     String? salonId,
     String? salonName,
@@ -44,6 +47,7 @@ class BookingRemoteDataSourceImpl implements BookingRemoteDataSource {
       data: {
         'specialistId': specialistId,
         'specialistName': specialistName,
+        'serviceId': serviceId ?? serviceName,
         'serviceName': serviceName,
         'price': price,
         'durationMinutes': durationMinutes,
@@ -61,6 +65,19 @@ class BookingRemoteDataSourceImpl implements BookingRemoteDataSource {
   Future<List<BookingModel>> getSpecialistBookings(String specialistId) async {
     final response = await dioClient.get(
       '/bookings/specialist/$specialistId',
+    );
+    if (response.data is List) {
+      return (response.data as List)
+          .map((e) => BookingModel.fromJson(e as Map<String, dynamic>))
+          .toList();
+    }
+    return [];
+  }
+
+  @override
+  Future<List<BookingModel>> getSalonBookings(String salonId) async {
+    final response = await dioClient.get(
+      '/bookings/salon/$salonId',
     );
     if (response.data is List) {
       return (response.data as List)

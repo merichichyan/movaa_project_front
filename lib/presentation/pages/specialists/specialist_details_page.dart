@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:movaa_project_front/core/di/injection_container.dart';
 import 'package:movaa_project_front/features/home/data/datasources/booking_remote_datasource.dart';
@@ -7,6 +8,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/l10n/app_dictionary.dart';
 import '../../../core/l10n/language_controller.dart';
 import '../../../core/services/favorites_service.dart';
+import '../../../core/errors/exceptions.dart';
 
 class SpecialistDetailsPage extends StatefulWidget {
   final Map<String, dynamic> specialist;
@@ -130,6 +132,7 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
   final List<Map<String, dynamic>> _dates = [];
   DateTime _calendarMonth = DateTime(DateTime.now().year, DateTime.now().month);
   List<BookingModel> _specialistBookings = [];
+  List<BookingModel> _salonBookings = [];
   bool _isLoadingBookings = false;
   bool _isBooking = false;
 
@@ -204,15 +207,24 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
       final specId = widget.specialist['id']?.toString() ?? widget.specialist['Id']?.toString() ?? '';
       if (specId.isNotEmpty) {
         final bookings = await sl<BookingRemoteDataSource>().getSpecialistBookings(specId);
-        setState(() {
-          _specialistBookings = bookings;
-          _isLoadingBookings = false;
-        });
-      } else {
-        setState(() {
-          _isLoadingBookings = false;
-        });
+        _specialistBookings = bookings;
       }
+
+      final activeWorkplace = _workplaces.isNotEmpty
+          ? _workplaces[_selectedWorkplaceIndex.clamp(0, _workplaces.length - 1)]
+          : null;
+      String? salonId = activeWorkplace?['salonId']?.toString() ?? widget.specialist['salonId']?.toString() ?? widget.specialist['SalonId']?.toString();
+      if (salonId != null && salonId.isNotEmpty) {
+        final isSalonGuid = RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$').hasMatch(salonId);
+        if (isSalonGuid) {
+          final salonBookings = await sl<BookingRemoteDataSource>().getSalonBookings(salonId);
+          _salonBookings = salonBookings;
+        }
+      }
+
+      setState(() {
+        _isLoadingBookings = false;
+      });
     } catch (e) {
       setState(() {
         _isLoadingBookings = false;
@@ -336,7 +348,7 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
       } catch (_) {}
     }
 
-    // Check if slot overlaps with any existing booking for this date
+    // Check if slot overlaps with any existing booking for this specialist on this date
     final slotRange = TimeRange.parse(slot);
     if (slotRange != null) {
       final dayBookings = _specialistBookings.where((booking) {
@@ -349,9 +361,37 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
       for (final b in dayBookings) {
         final bRange = TimeRange.parse(b.timeSlot);
         if (bRange != null) {
-          final isSafe = (slotRange.endMinutes + 5 <= bRange.startMinutes) || (slotRange.startMinutes >= bRange.endMinutes + 5);
+          final isSafe = (slotRange.endMinutes <= bRange.startMinutes) || (slotRange.startMinutes >= bRange.endMinutes);
           if (!isSafe) {
-            return false; // Occupied / Booked slot
+            return false; // Occupied / Booked slot for specialist
+          }
+        }
+      }
+
+      // Check salon-wide shared resource bookings (e.g. Pedicure chair / ոտնահարդարում)
+      final selectedServiceName = (_selectedService['name'] ?? _selectedService['titleHy'] ?? _selectedService['titleEn'] ?? '').toString().toLowerCase();
+
+      final daySalonBookings = _salonBookings.where((booking) {
+        final bDate = booking.bookingDate.toLocal();
+        return bDate.year == targetDay.year &&
+               bDate.month == targetDay.month &&
+               bDate.day == targetDay.day;
+      }).toList();
+
+      for (final b in daySalonBookings) {
+        final bServiceName = b.serviceName.toLowerCase();
+        // Check if the service uses shared salon equipment/chairs (e.g. pedicure / ոտնահարդարում)
+        final isSameSharedResourceService = (selectedServiceName.contains('ոտնահարդար') && bServiceName.contains('ոտնահարդար')) ||
+                                            (selectedServiceName.contains('pedicure') && bServiceName.contains('pedicure')) ||
+                                            (selectedServiceName.isNotEmpty && selectedServiceName == bServiceName);
+
+        if (isSameSharedResourceService) {
+          final bRange = TimeRange.parse(b.timeSlot);
+          if (bRange != null) {
+            final isSafe = (slotRange.endMinutes <= bRange.startMinutes) || (slotRange.startMinutes >= bRange.endMinutes);
+            if (!isSafe) {
+              return false; // Shared salon resource (e.g. pedicure chair) is occupied during overlapping interval
+            }
           }
         }
       }
@@ -737,9 +777,12 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
           ? _getLocalizedField(widget.specialist, 'name')
           : (widget.specialist['name']?.toString() ?? 'Specialist');
 
+      final serviceId = _selectedService['id']?.toString() ?? _selectedService['Id']?.toString() ?? serviceName;
+
       await sl<BookingRemoteDataSource>().createBooking(
         specialistId: specId,
         specialistName: specName,
+        serviceId: serviceId,
         serviceName: serviceName,
         price: price,
         durationMinutes: duration,
@@ -810,8 +853,23 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
       setState(() {
         _isBooking = false;
       });
+      String errorMsg = e is ServerException ? e.message : e.toString();
+      if (e is DioException && e.response?.data != null) {
+        if (e.response!.data is Map) {
+          final mapData = e.response!.data as Map;
+          if (mapData['message'] != null) {
+            errorMsg = mapData['message'].toString();
+          } else if (mapData['detail'] != null) {
+            errorMsg = mapData['detail'].toString();
+          }
+        }
+      }
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Ամրագրումը ձախողվեց. $e')),
+        SnackBar(
+          content: Text(errorMsg),
+          backgroundColor: Colors.red[700],
+          behavior: SnackBarBehavior.floating,
+        ),
       );
     }
   }
