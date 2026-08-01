@@ -21,6 +21,8 @@ class OfferModel extends OfferEntity {
     super.specialistId,
     super.specialistName,
     super.imageUrl,
+    super.validUntil,
+    super.orderIndex = 0,
     super.isActive = true,
     super.rawJson = const {},
   });
@@ -48,6 +50,8 @@ class OfferModel extends OfferEntity {
       specialistId: getStr('specialistId', 'SpecialistId'),
       specialistName: getStr('specialistName', 'SpecialistName'),
       imageUrl: getStr('imageUrl', 'ImageUrl'),
+      validUntil: getStr('validUntil', 'ValidUntil'),
+      orderIndex: int.tryParse((json['orderIndex'] ?? json['OrderIndex'] ?? '0').toString()) ?? 0,
       isActive: json['isActive'] ?? json['IsActive'] ?? true,
       rawJson: json,
     );

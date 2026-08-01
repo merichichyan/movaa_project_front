@@ -23,6 +23,8 @@ class OfferEntity extends Equatable {
   final String? specialistId;
   final String? specialistName;
   final String? imageUrl;
+  final String? validUntil;
+  final int orderIndex;
   final bool isActive;
   final Map<String, dynamic> rawJson;
 
@@ -46,6 +48,8 @@ class OfferEntity extends Equatable {
     this.specialistId,
     this.specialistName,
     this.imageUrl,
+    this.validUntil,
+    this.orderIndex = 0,
     this.isActive = true,
     this.rawJson = const {},
   });

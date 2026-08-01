@@ -359,13 +359,6 @@ class _HomePageContentState extends State<_HomePageContent> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      _t('promoSubtitle'),
-                      style: const TextStyle(color: Colors.white70, fontSize: 12),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
                   ],
                 ),
               ),
@@ -395,8 +388,26 @@ class _HomePageContentState extends State<_HomePageContent> {
             String title = _getLocalizedField(offer, 'title');
             if (title.isEmpty) title = offer['title']?.toString() ?? _t('promoTitle');
 
-            String subtitle = _getLocalizedField(offer, 'subtitle');
-            if (subtitle.isEmpty) subtitle = offer['subtitle']?.toString() ?? _t('promoSubtitle');
+            final validUntilRaw = (offer['validUntil'] ?? offer['ValidUntil'] ?? offer['expiresAt'] ?? offer['ExpiresAt'] ?? offer['endDate'] ?? offer['EndDate'])?.toString().trim();
+
+            String displaySubtitle = '';
+            final rawSubtitle = _getLocalizedField(offer, 'subtitle');
+            final defaultSub = (offer['subtitle'] ?? offer['Subtitle'])?.toString().trim() ?? '';
+
+            if (validUntilRaw != null && validUntilRaw.isNotEmpty) {
+              final lang = _currentLang;
+              if (lang == 'en') {
+                displaySubtitle = 'Valid until $validUntilRaw';
+              } else if (lang == 'ru') {
+                displaySubtitle = 'Действителен до $validUntilRaw';
+              } else {
+                displaySubtitle = 'Կգործի մինչև $validUntilRaw';
+              }
+            } else if (rawSubtitle.isNotEmpty && !rawSubtitle.contains('promoSubtitle')) {
+              displaySubtitle = rawSubtitle;
+            } else if (defaultSub.isNotEmpty && !defaultSub.contains('promoSubtitle')) {
+              displaySubtitle = defaultSub;
+            }
 
             String badge = _getLocalizedField(offer, 'badgeText');
             if (badge.isEmpty) badge = offer['badgeText']?.toString() ?? 'SPECIAL OFFER';
@@ -462,13 +473,15 @@ class _HomePageContentState extends State<_HomePageContent> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
-                            const SizedBox(height: 2),
-                            Text(
-                              subtitle,
-                              style: const TextStyle(color: Colors.white70, fontSize: 11),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                            if (displaySubtitle.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                displaySubtitle,
+                                style: const TextStyle(color: Colors.white70, fontSize: 11),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
                             if ((salonName != null && salonName.isNotEmpty) || (specialistName != null && specialistName.isNotEmpty)) ...[
                               const SizedBox(height: 5),
                               Wrap(

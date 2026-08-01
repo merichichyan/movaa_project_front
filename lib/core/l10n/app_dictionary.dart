@@ -380,6 +380,11 @@ class AppDictionary {
       'en': 'Close',
       'ru': 'Закрыть',
     },
+    'promoTitle': {
+      'hy': 'Զեղչերը շարունակվում են',
+      'en': 'Discounts continue',
+      'ru': 'Скидки продолжаются',
+    },
   };
 
   static String translate(String key, String langCode) {
