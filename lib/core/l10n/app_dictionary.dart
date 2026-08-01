@@ -151,7 +151,7 @@ class AppDictionary {
       'ru': 'Записи',
     },
     'navProfile': {
-      'hy': 'Պրոֆիլ',
+      'hy': 'Անձնական էջ',
       'en': 'Profile',
       'ru': 'Профиль',
     },
@@ -319,6 +319,66 @@ class AppDictionary {
       'hy': 'Սրահներ',
       'en': 'Salons',
       'ru': 'Салоны',
+    },
+    'profile': {
+      'hy': 'Անձնական էջ',
+      'en': 'Profile',
+      'ru': 'Профиль',
+    },
+    'defaultUserName': {
+      'hy': 'Անուն Ազգանուն',
+      'en': 'User Name',
+      'ru': 'Имя и Фамилия',
+    },
+    'securityAndHelp': {
+      'hy': 'Անվտանգություն և օգնություն',
+      'en': 'Security & Help',
+      'ru': 'Безопасность и помощь',
+    },
+    'privacyAndSecurity': {
+      'hy': 'Գաղտնիություն և անվտանգություն',
+      'en': 'Privacy & Security',
+      'ru': 'Конфиденциальность и безопасность',
+    },
+    'privacyInfoDesc': {
+      'hy': 'Ձեր անձնական տվյալները պաշտպանված են համաձայն movaa անվտանգության ստանդարտների:',
+      'en': 'Your personal data is protected according to movaa security standards.',
+      'ru': 'Ваши личные данные защищены в соответствии со стандартами безопасности movaa.',
+    },
+    'help': {
+      'hy': 'Օգնություն',
+      'en': 'Help',
+      'ru': 'Помощь',
+    },
+    'helpInfoDesc': {
+      'hy': 'Հարցերի կամ աջակցության համար կարող եք կապ հաստատել movaa աջակցման կենտրոնի հետ movaa.info@gmail.com էլ․ հասցեով:',
+      'en': 'For questions or support, you can contact the movaa support center at movaa.info@gmail.com.',
+      'ru': 'По всем вопросам и поддержке вы можете связаться со службой поддержки movaa по адресу movaa.info@gmail.com.',
+    },
+    'settings': {
+      'hy': 'Կարգավորումներ',
+      'en': 'Settings',
+      'ru': 'Настройки',
+    },
+    'logout': {
+      'hy': 'Ելք',
+      'en': 'Logout',
+      'ru': 'Выход',
+    },
+    'logoutTitle': {
+      'hy': 'Ելք համակարգից',
+      'en': 'Log out of system',
+      'ru': 'Выход из системы',
+    },
+    'logoutConfirmMsg': {
+      'hy': 'Վստա՞հ եք, որ ցանկանում եք դուրս գալ համակարգից:',
+      'en': 'Are you sure you want to log out?',
+      'ru': 'Вы уверены, что хотите выйти из системы?',
+    },
+    'close': {
+      'hy': 'Փակել',
+      'en': 'Close',
+      'ru': 'Закрыть',
     },
   };
 

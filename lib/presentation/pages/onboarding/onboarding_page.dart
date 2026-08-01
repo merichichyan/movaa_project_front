@@ -183,14 +183,14 @@ class _OnboardingPageState extends State<OnboardingPage> {
                 itemBuilder: (context, index) {
                   final item = _items[index];
                   return Padding(
-                    padding: const EdgeInsets.all(24.0),
+                    padding: const EdgeInsets.symmetric(horizontal: 24.0),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         // Hero Illustration Circle
                         Container(
-                          width: 220,
-                          height: 220,
+                          width: 180,
+                          height: 180,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: item.accentColor.withValues(alpha: 0.1),
@@ -202,12 +202,12 @@ class _OnboardingPageState extends State<OnboardingPage> {
                           child: Center(
                             child: Icon(
                               item.icon,
-                              size: 100,
+                              size: 80,
                               color: item.accentColor,
                             ),
                           ),
                         ),
-                        const SizedBox(height: 40),
+                        const SizedBox(height: 24),
 
                         // Title
                         Text(
@@ -242,7 +242,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
 
             // Bottom Navigation Area (Indicators & Button)
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
               child: Column(
                 children: [
                   // Indicator Dots
@@ -273,7 +273,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 16),
 
                   // Action Button
                   ElevatedButton(

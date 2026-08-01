@@ -142,6 +142,20 @@ class FavoritesService extends ChangeNotifier {
     }
   }
 
+  Future<void> clearFavorites(String userId) async {
+    _prefs ??= await SharedPreferences.getInstance();
+
+    final String salonKey = userId.isNotEmpty ? 'favorite_salon_ids_$userId' : 'favorite_salon_ids';
+    final String specialistKey = userId.isNotEmpty ? 'favorite_specialist_ids_$userId' : 'favorite_specialist_ids';
+
+    await _prefs?.remove(salonKey);
+    await _prefs?.remove(specialistKey);
+
+    _favoriteSalonIds.clear();
+    _favoriteSpecialistIds.clear();
+    notifyListeners();
+  }
+
   Set<String> get favoriteSalonIds => _favoriteSalonIds;
   Set<String> get favoriteSpecialistIds => _favoriteSpecialistIds;
 }

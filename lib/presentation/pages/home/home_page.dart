@@ -11,6 +11,7 @@ import '../../../core/services/auth_token_service.dart';
 import '../../../core/services/favorites_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../login/login_page.dart';
+import '../profile/profile_page.dart';
 import '../salons/salon_details_page.dart';
 import '../salons/salons_list_page.dart';
 import '../specialists/specialist_details_page.dart';
@@ -1021,6 +1022,8 @@ class _HomePageContentState extends State<_HomePageContent> {
                     bodyWidget = _buildBookingsTab();
                   } else if (loadedState.currentNavIndex == 2) {
                     bodyWidget = _buildFavoritesTab(salons, specialists, remoteCategories);
+                  } else if (loadedState.currentNavIndex == 3) {
+                    bodyWidget = const ProfilePage();
                   } else {
                     bodyWidget = const SizedBox();
                   }
@@ -1034,11 +1037,7 @@ class _HomePageContentState extends State<_HomePageContent> {
                   ? BottomNavigationBar(
                       currentIndex: loadedState.currentNavIndex > 3 ? 0 : loadedState.currentNavIndex,
                       onTap: (index) {
-                        if (index == 3) {
-                          _showProfileModal();
-                        } else {
-                          context.read<HomePageCubit>().changeNavIndex(index);
-                        }
+                        context.read<HomePageCubit>().changeNavIndex(index);
                       },
                       selectedItemColor: AppColors.primary,
                       unselectedItemColor: const Color(0xFF9A9AB0),
@@ -1404,16 +1403,19 @@ class _HomePageContentState extends State<_HomePageContent> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                booking.specialistName,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 16,
-                  color: AppColors.textPrimary,
+              Expanded(
+                child: Text(
+                  booking.specialistName,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
+                    color: AppColors.textPrimary,
+                  ),
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                 decoration: BoxDecoration(
@@ -1434,46 +1436,48 @@ class _HomePageContentState extends State<_HomePageContent> {
 
           const SizedBox(height: 6),
 
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                booking.serviceName,
-                style: TextStyle(
-                  color: Colors.grey[600],
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              Builder(
-                builder: (context) {
-                  final hasSalon = booking.salonName != null &&
-                      booking.salonName!.trim().isNotEmpty &&
-                      booking.salonName!.trim().toLowerCase() != 'null';
-                  final badgeText = hasSalon ? booking.salonName!.trim() : _t('independentBooking');
-                  final badgeIcon = hasSalon ? Icons.storefront_outlined : Icons.person_outline_rounded;
-                  return Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF5F5F7),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFEBEBEF)),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(badgeIcon, size: 12, color: Colors.grey[600]),
-                        const SizedBox(width: 4),
-                        Text(
+          Text(
+            booking.serviceName,
+            style: TextStyle(
+              color: Colors.grey[600],
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Builder(
+            builder: (context) {
+              final hasSalon = booking.salonName != null &&
+                  booking.salonName!.trim().isNotEmpty &&
+                  booking.salonName!.trim().toLowerCase() != 'null';
+              final badgeText = hasSalon ? booking.salonName!.trim() : _t('independentBooking');
+              final badgeIcon = hasSalon ? Icons.storefront_outlined : Icons.person_outline_rounded;
+              return Align(
+                alignment: Alignment.centerLeft,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF5F5F7),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFEBEBEF)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(badgeIcon, size: 12, color: Colors.grey[600]),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
                           badgeText,
                           style: TextStyle(color: Colors.grey[700], fontSize: 11, fontWeight: FontWeight.w500),
+                          overflow: TextOverflow.ellipsis,
                         ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
           ),
 
           const Padding(
@@ -1485,39 +1489,45 @@ class _HomePageContentState extends State<_HomePageContent> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.calendar_today_outlined, size: 15, color: Colors.grey[600]),
-                      const SizedBox(width: 6),
-                      Text(
-                        formattedDate,
-                        style: TextStyle(color: Colors.grey[700], fontSize: 13, fontWeight: FontWeight.w500),
-                      ),
-                      const SizedBox(width: 14),
-                      Icon(Icons.access_time_rounded, size: 15, color: Colors.grey[600]),
-                      const SizedBox(width: 6),
-                      Text(
-                        booking.timeSlot,
-                        style: TextStyle(color: Colors.grey[700], fontSize: 13, fontWeight: FontWeight.w500),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Icon(Icons.timer_outlined, size: 15, color: Colors.grey[600]),
-                      const SizedBox(width: 6),
-                      Text(
-                        '${booking.durationMinutes} րոպե',
-                        style: TextStyle(color: Colors.grey[700], fontSize: 13, fontWeight: FontWeight.w500),
-                      ),
-                    ],
-                  ),
-                ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.calendar_today_outlined, size: 15, color: Colors.grey[600]),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            formattedDate,
+                            style: TextStyle(color: Colors.grey[700], fontSize: 13, fontWeight: FontWeight.w500),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Icon(Icons.access_time_rounded, size: 15, color: Colors.grey[600]),
+                        const SizedBox(width: 6),
+                        Text(
+                          booking.timeSlot,
+                          style: TextStyle(color: Colors.grey[700], fontSize: 13, fontWeight: FontWeight.w500),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Icon(Icons.timer_outlined, size: 15, color: Colors.grey[600]),
+                        const SizedBox(width: 6),
+                        Text(
+                          '${booking.durationMinutes} րոպե',
+                          style: TextStyle(color: Colors.grey[700], fontSize: 13, fontWeight: FontWeight.w500),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
+              const SizedBox(width: 8),
               Text(
                 '\$${booking.price.toInt()}',
                 style: const TextStyle(

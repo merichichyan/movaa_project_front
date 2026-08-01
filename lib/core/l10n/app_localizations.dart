@@ -86,7 +86,7 @@ class AppLocalizations {
       'reviews': 'Կարծիքներ',
       'myBookings': 'Իմ ամրագրումները',
       'favorites': 'Ֆավորիտներ',
-      'profile': 'Իմ էջը',
+      'profile': 'Անձնական էջ',
       'settings': 'Կարգավորումներ',
       'helpSupport': 'Օգնություն և աջակցություն',
       'beautyExpertFallback': 'Գեղեցկության մասնագետ',
