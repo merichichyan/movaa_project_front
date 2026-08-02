@@ -10,7 +10,6 @@ import '../../../core/l10n/language_model.dart';
 import '../../../core/services/auth_token_service.dart';
 import '../../../core/services/favorites_service.dart';
 import '../../../core/theme/app_colors.dart';
-import '../login/login_page.dart';
 import '../profile/profile_page.dart';
 import '../salons/salon_details_page.dart';
 import '../salons/salons_list_page.dart';
@@ -39,7 +38,6 @@ class _HomePageContent extends StatefulWidget {
 }
 
 class _HomePageContentState extends State<_HomePageContent> {
-  String? _userName;
   List<BookingModel> _userBookings = [];
   bool _isLoadingUserBookings = false;
 
@@ -85,7 +83,6 @@ class _HomePageContentState extends State<_HomePageContent> {
       final name = userData['fullName'] ?? userData['name'] ?? userData['phone'];
       if (name != null && name.toString().trim().isNotEmpty) {
         setState(() {
-          _userName = name.toString();
         });
       }
     }
@@ -109,41 +106,8 @@ class _HomePageContentState extends State<_HomePageContent> {
     return AppDictionary.translate(key, _currentLang);
   }
 
-  String _getLocalizedCategory(String? rawCat, [List<dynamic>? remoteCategories]) {
-    if (rawCat == null || rawCat.trim().isEmpty) return '';
-    final lang = _currentLang;
-    final catTrim = rawCat.trim().toLowerCase();
 
-    if (remoteCategories != null) {
-      for (final c in remoteCategories) {
-        final hy = (c['nameHy'] ?? c['NameHy'] ?? '').toString().trim().toLowerCase();
-        final en = (c['nameEn'] ?? c['NameEn'] ?? '').toString().trim().toLowerCase();
-        final ru = (c['nameRu'] ?? c['NameRu'] ?? '').toString().trim().toLowerCase();
-        final defaultName = (c['name'] ?? c['Name'] ?? '').toString().trim().toLowerCase();
 
-        if (catTrim == hy || catTrim == en || catTrim == ru || catTrim == defaultName) {
-          if (lang == 'en') return (c['nameEn'] ?? c['NameEn'] ?? c['nameHy'] ?? c['NameHy'] ?? rawCat).toString();
-          if (lang == 'ru') return (c['nameRu'] ?? c['NameRu'] ?? c['nameHy'] ?? c['NameHy'] ?? rawCat).toString();
-          return (c['nameHy'] ?? c['NameHy'] ?? rawCat).toString();
-        }
-      }
-    }
-
-    return _t(rawCat);
-  }
-
-  String _autoLocalizeText(String text, [List<dynamic>? remoteCategories]) {
-    if (text.trim().isEmpty) return '';
-    return _getLocalizedCategory(text, remoteCategories);
-  }
-
-  bool _containsArmenian(String text) {
-    for (int i = 0; i < text.length; i++) {
-      final code = text.codeUnitAt(i);
-      if (code >= 0x0530 && code <= 0x058F) return true;
-    }
-    return false;
-  }
 
   String _getLocalizedField(Map<String, dynamic> item, String field) {
     final lang = _currentLang;
@@ -344,7 +308,7 @@ class _HomePageContentState extends State<_HomePageContent> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.25),
+                        color: Colors.white.withValues(alpha: 0.25),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: const Text(
@@ -454,7 +418,7 @@ class _HomePageContentState extends State<_HomePageContent> {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                               decoration: BoxDecoration(
-                                color: Colors.white.withOpacity(0.25),
+                                color: Colors.white.withValues(alpha: 0.25),
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
@@ -519,9 +483,9 @@ class _HomePageContentState extends State<_HomePageContent> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: Colors.black.withOpacity(0.25),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.white.withOpacity(0.35)),
+        color: Colors.black.withValues(alpha: 0.25),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -537,42 +501,7 @@ class _HomePageContentState extends State<_HomePageContent> {
     );
   }
 
-  void _showBookingSuccess(String name) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$name - ${_t('book')}'),
-        backgroundColor: Colors.green[700],
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-    );
-  }
 
-  Widget _infoRow(IconData icon, String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 16, color: AppColors.primary),
-          const SizedBox(width: 10),
-          SizedBox(
-            width: 120,
-            child: Text(
-              label,
-              style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.grey, fontSize: 12),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              style: const TextStyle(color: AppColors.textPrimary, fontSize: 12, fontWeight: FontWeight.w500),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 
   Widget _buildImage(String? urlOrBase64, {required double width, required double height, required IconData icon}) {
     if (urlOrBase64 == null || urlOrBase64.trim().isEmpty) {
@@ -602,7 +531,6 @@ class _HomePageContentState extends State<_HomePageContent> {
 
   @override
   Widget build(BuildContext context) {
-    final activeLanguage = LanguageController.instance.currentLanguage;
 
     return BlocBuilder<HomePageCubit, HomePageState>(
       builder: (context, state) {
@@ -651,8 +579,6 @@ class _HomePageContentState extends State<_HomePageContent> {
               body: LayoutBuilder(
                 builder: (context, constraints) {
                   final width = constraints.maxWidth;
-                  final isMobile = width < 600;
-                  final isTablet = width >= 600 && width < 1024;
                   final isDesktop = width >= 1024;
 
                   Widget bodyWidget;
@@ -731,7 +657,7 @@ class _HomePageContentState extends State<_HomePageContent> {
                                             child: Container(
                                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                                               decoration: BoxDecoration(
-                                                color: Colors.white.withOpacity(0.2),
+                                                color: Colors.white.withValues(alpha: 0.2),
                                                 borderRadius: BorderRadius.circular(20),
                                               ),
                                               child: Row(
@@ -792,7 +718,7 @@ class _HomePageContentState extends State<_HomePageContent> {
                                       borderRadius: BorderRadius.circular(24),
                                       boxShadow: [
                                         BoxShadow(
-                                          color: Colors.black.withOpacity(0.08),
+                                          color: Colors.black.withValues(alpha: 0.08),
                                           blurRadius: 16,
                                           offset: const Offset(0, 4),
                                         ),
@@ -1074,102 +1000,7 @@ class _HomePageContentState extends State<_HomePageContent> {
     );
   }
 
-  void _showProfileModal() async {
-    final userData = await AuthTokenService.getUserData();
-    final name = userData?['fullName'] ?? userData?['phone'] ?? 'Օգտատեր';
-    final phone = userData?['phone'] ?? '—';
 
-    if (!mounted) return;
-
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        padding: const EdgeInsets.all(24),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(2)),
-              ),
-            ),
-            const SizedBox(height: 20),
-            const CircleAvatar(
-              radius: 32,
-              backgroundColor: AppColors.primaryLight,
-              child: Icon(Icons.person_rounded, color: AppColors.primary, size: 36),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              name,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              phone,
-              style: const TextStyle(fontSize: 13, color: Colors.grey),
-            ),
-            const SizedBox(height: 24),
-            const Divider(),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: OutlinedButton.icon(
-                onPressed: () async {
-                  Navigator.pop(ctx);
-                  await AuthTokenService.clearSession();
-                  await FavoritesService.instance.loadUserFavorites();
-                  if (mounted) {
-                    Navigator.pushAndRemoveUntil(
-                      context,
-                      MaterialPageRoute(builder: (_) => const LoginPage()),
-                      (route) => false,
-                    );
-                  }
-                },
-                style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: Colors.red),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                ),
-                icon: const Icon(Icons.logout_rounded, color: Colors.red, size: 20),
-                label: const Text(
-                  'ԴՈՒՐՍ ԳԱԼ (LOGOUT)',
-                  style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold, fontSize: 13),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _desktopNavLink(String title, int index, [int currentNavIndex = 0]) {
-    final isSelected = currentNavIndex == index;
-    return InkWell(
-      onTap: () => context.read<HomePageCubit>().changeNavIndex(index),
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        child: Text(
-          title,
-          style: TextStyle(
-            color: isSelected ? Colors.white : Colors.white70,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-            fontSize: 13,
-          ),
-        ),
-      ),
-    );
-  }
 
   Widget _buildSalonCard(Map<String, dynamic> salon, {double? width}) {
     String name = _getLocalizedField(salon, 'name');
@@ -1189,7 +1020,7 @@ class _HomePageContentState extends State<_HomePageContent> {
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.04),
+              color: Colors.black.withValues(alpha: 0.04),
               blurRadius: 10,
               offset: const Offset(0, 3),
             ),
@@ -1266,7 +1097,7 @@ class _HomePageContentState extends State<_HomePageContent> {
     return '${enMonths[date.month - 1]} ${date.day}, ${date.year}';
   }
 
-  Widget _buildSpecialistListItem(Map<String, dynamic> sp, [List<dynamic>? remoteCategories]) {
+  Widget _buildSpecialistListItem(Map<String, dynamic> sp) {
     String name = _getLocalizedField(sp, 'name');
     if (name.isEmpty) name = sp['name']?.toString() ?? 'Specialist';
 
@@ -1316,7 +1147,7 @@ class _HomePageContentState extends State<_HomePageContent> {
           border: Border.all(color: const Color(0xFFF0EFF5)),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.03),
+              color: Colors.black.withValues(alpha: 0.03),
               blurRadius: 10,
               offset: const Offset(0, 3),
             ),
@@ -1408,7 +1239,7 @@ class _HomePageContentState extends State<_HomePageContent> {
         border: Border.all(color: const Color(0xFFF0EFF5)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.03),
+            color: Colors.black.withValues(alpha: 0.03),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -1641,7 +1472,7 @@ class _HomePageContentState extends State<_HomePageContent> {
                   shape: BoxShape.circle,
                   border: Border.all(color: const Color(0xFFF0EFF5)),
                   boxShadow: [
-                    BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 6, offset: const Offset(0, 2)),
+                    BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 6, offset: const Offset(0, 2)),
                   ],
                 ),
                 child: const Center(
@@ -1668,7 +1499,7 @@ class _HomePageContentState extends State<_HomePageContent> {
                               const Icon(Icons.calendar_today_rounded, size: 64, color: Colors.grey),
                               const SizedBox(height: 12),
                               Text(
-                                _t('noBookings') ?? 'Ամրագրումներ չեն գտնվել',
+                                _t('noBookings'),
                                 style: const TextStyle(color: Colors.grey, fontSize: 15, fontWeight: FontWeight.w500),
                               ),
                             ],
@@ -1828,7 +1659,7 @@ class _HomePageContentState extends State<_HomePageContent> {
           border: Border.all(color: const Color(0xFFF0EFF5)),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.02),
+              color: Colors.black.withValues(alpha: 0.02),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),
@@ -1894,7 +1725,7 @@ class _HomePageContentState extends State<_HomePageContent> {
           border: Border.all(color: const Color(0xFFF0EFF5)),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.02),
+              color: Colors.black.withValues(alpha: 0.02),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),

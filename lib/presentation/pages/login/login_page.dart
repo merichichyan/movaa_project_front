@@ -113,9 +113,9 @@ class _LoginPageContentState extends State<_LoginPageContent> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                 decoration: BoxDecoration(
-                  color: AppColors.primaryLight.withOpacity(0.5),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.primary.withOpacity(0.2)),
+                  color: AppColors.primaryLight.withValues(alpha: 0.5),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -199,6 +199,7 @@ class _LoginPageContentState extends State<_LoginPageContent> {
       },
       builder: (context, state) {
         final isLoading = state is LoginPageLoading;
+        String _t(String key) => l10n.get(key);
 
         return Scaffold(
           backgroundColor: colorScheme.surface,
@@ -217,7 +218,7 @@ class _LoginPageContentState extends State<_LoginPageContent> {
                   decoration: BoxDecoration(
                     color: colorScheme.surface,
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: colorScheme.outlineVariant.withOpacity(0.5)),
+                    border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -274,9 +275,9 @@ class _LoginPageContentState extends State<_LoginPageContent> {
                   constraints: const BoxConstraints(maxWidth: 450),
                   padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
-                    color: colorScheme.surfaceContainerHighest.withOpacity(0.3),
+                    color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
                     borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: colorScheme.outlineVariant.withOpacity(0.5)),
+                    border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -312,7 +313,7 @@ class _LoginPageContentState extends State<_LoginPageContent> {
                         decoration: InputDecoration(
                           hintText: '99 12 34 56',
                           hintStyle: TextStyle(
-                            color: colorScheme.onSurfaceVariant.withOpacity(0.4),
+                            color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
                             fontSize: 15,
                           ),
                           prefixIcon: Padding(
@@ -334,7 +335,7 @@ class _LoginPageContentState extends State<_LoginPageContent> {
                                 Container(
                                   width: 1,
                                   height: 16,
-                                  color: colorScheme.outlineVariant.withOpacity(0.8),
+                                  color: colorScheme.outlineVariant.withValues(alpha: 0.8),
                                 ),
                                 const SizedBox(width: 8),
                               ],
@@ -460,18 +461,19 @@ class _LoginPageContentState extends State<_LoginPageContent> {
                       // Divider "կամ"
                       Row(
                         children: [
-                          Expanded(child: Divider(color: colorScheme.outlineVariant.withOpacity(0.5))),
+                          Expanded(child: Divider(color: colorScheme.outlineVariant.withValues(alpha: 0.5))),
                           Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
                             child: Text(
-                              'կամ',
+                              _t('or'),
                               style: TextStyle(
+                                fontSize: 13,
                                 color: colorScheme.onSurfaceVariant,
-                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
                               ),
                             ),
                           ),
-                          Expanded(child: Divider(color: colorScheme.outlineVariant.withOpacity(0.5))),
+                          Expanded(child: Divider(color: colorScheme.outlineVariant.withValues(alpha: 0.5))),
                         ],
                       ),
                       const SizedBox(height: 16),

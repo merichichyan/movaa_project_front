@@ -27,7 +27,7 @@ class SalonStaffCard extends StatelessWidget {
         border: Border.all(color: const Color(0xFFEFEFF6)),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primary.withOpacity(0.06),
+            color: AppColors.primary.withValues(alpha: 0.06),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),

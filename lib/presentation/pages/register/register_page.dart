@@ -139,9 +139,9 @@ class _RegisterPageContentState extends State<_RegisterPageContent> {
                   constraints: const BoxConstraints(maxWidth: 450),
                   padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
-                    color: colorScheme.surfaceContainerHighest.withOpacity(0.3),
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: colorScheme.outlineVariant.withOpacity(0.5)),
+                    color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -227,7 +227,7 @@ class _RegisterPageContentState extends State<_RegisterPageContent> {
                         decoration: InputDecoration(
                           hintText: '99 12 34 56',
                           hintStyle: TextStyle(
-                            color: colorScheme.onSurfaceVariant.withOpacity(0.4),
+                            color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
                             fontSize: 15,
                           ),
                           prefixIcon: Padding(
@@ -249,7 +249,7 @@ class _RegisterPageContentState extends State<_RegisterPageContent> {
                                 Container(
                                   width: 1,
                                   height: 16,
-                                  color: colorScheme.outlineVariant.withOpacity(0.8),
+                                  color: colorScheme.outlineVariant.withValues(alpha: 0.8),
                                 ),
                                 const SizedBox(width: 8),
                               ],
@@ -422,13 +422,13 @@ class _RegisterPageContentState extends State<_RegisterPageContent> {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: isAllPassed
-            ? Colors.green.withOpacity(0.08)
-            : colorScheme.surfaceContainerHighest.withOpacity(0.2),
-        borderRadius: BorderRadius.circular(16),
+            ? Colors.green.withValues(alpha: 0.08)
+            : colorScheme.surfaceContainerHighest.withValues(alpha: 0.2),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: isAllPassed
-              ? Colors.green.withOpacity(0.4)
-              : colorScheme.outlineVariant.withOpacity(0.35),
+              ? Colors.green.withValues(alpha: 0.4)
+              : colorScheme.outlineVariant.withValues(alpha: 0.35),
         ),
       ),
       child: Column(
@@ -439,7 +439,7 @@ class _RegisterPageContentState extends State<_RegisterPageContent> {
               Icon(
                 isAllPassed ? Icons.verified_user_rounded : Icons.shield_outlined,
                 size: 14,
-                color: isAllPassed ? Colors.green.shade700 : colorScheme.onSurfaceVariant.withOpacity(0.7),
+                color: isAllPassed ? Colors.green.shade700 : colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
               ),
               const SizedBox(width: 6),
               Text(
@@ -450,7 +450,7 @@ class _RegisterPageContentState extends State<_RegisterPageContent> {
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
                   letterSpacing: 0.2,
-                  color: isAllPassed ? Colors.green.shade700 : colorScheme.onSurfaceVariant.withOpacity(0.8),
+                  color: isAllPassed ? Colors.green.shade700 : colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
                 ),
               ),
             ],
@@ -479,14 +479,15 @@ class _RegisterPageContentState extends State<_RegisterPageContent> {
                       shape: BoxShape.circle,
                       color: isSatisfied
                           ? Colors.green.shade600
-                          : colorScheme.onSurfaceVariant.withOpacity(0.15),
+                          : colorScheme.onSurfaceVariant.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(10),
                     ),
                     child: Icon(
                       isSatisfied ? Icons.check_rounded : Icons.close_rounded,
                       size: 12,
                       color: isSatisfied
                           ? Colors.white
-                          : colorScheme.onSurfaceVariant.withOpacity(0.4),
+                          : colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
                     ),
                   ),
                   const SizedBox(width: 6),
@@ -500,7 +501,7 @@ class _RegisterPageContentState extends State<_RegisterPageContent> {
                         fontWeight: isSatisfied ? FontWeight.w600 : FontWeight.normal,
                         color: isSatisfied
                             ? Colors.green.shade700
-                            : colorScheme.onSurfaceVariant.withOpacity(0.65),
+                            : colorScheme.onSurfaceVariant.withValues(alpha: 0.65),
                       ),
                     ),
                   ),

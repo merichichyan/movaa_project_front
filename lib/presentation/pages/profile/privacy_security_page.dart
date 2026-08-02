@@ -184,7 +184,7 @@ class PrivacySecurityPage extends StatelessWidget {
                   border: Border.all(color: const Color(0xFFF0EFF5)),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.03),
+                      color: Colors.black.withValues(alpha: 0.03),
                       blurRadius: 12,
                       offset: const Offset(0, 3),
                     ),
@@ -248,7 +248,7 @@ class PrivacySecurityPage extends StatelessWidget {
                         border: Border.all(color: const Color(0xFFF0EFF5)),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.02),
+                            color: Colors.black.withValues(alpha: 0.02),
                             blurRadius: 8,
                             offset: const Offset(0, 2),
                           ),

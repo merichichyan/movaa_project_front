@@ -29,7 +29,7 @@ class BookingButton extends StatelessWidget {
         ),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primary.withOpacity(0.32),
+            color: AppColors.primary.withValues(alpha: 0.32),
             blurRadius: 8,
             offset: const Offset(0, 3),
           ),

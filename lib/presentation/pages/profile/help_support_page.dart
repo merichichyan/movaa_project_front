@@ -194,7 +194,7 @@ class _HelpSupportPageState extends State<HelpSupportPage> {
                   border: Border.all(color: const Color(0xFFF0EFF5)),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.03),
+                      color: Colors.black.withValues(alpha: 0.03),
                       blurRadius: 12,
                       offset: const Offset(0, 3),
                     ),
@@ -268,7 +268,7 @@ class _HelpSupportPageState extends State<HelpSupportPage> {
                   border: Border.all(color: const Color(0xFFF0EFF5)),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.02),
+                      color: Colors.black.withValues(alpha: 0.02),
                       blurRadius: 10,
                       offset: const Offset(0, 2),
                     ),
@@ -354,7 +354,7 @@ class _HelpSupportPageState extends State<HelpSupportPage> {
                   border: Border.all(color: const Color(0xFFF0EFF5)),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.02),
+                      color: Colors.black.withValues(alpha: 0.02),
                       blurRadius: 10,
                       offset: const Offset(0, 2),
                     ),
