@@ -175,6 +175,8 @@ class _LoginPageContentState extends State<_LoginPageContent> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final activeLanguage = LanguageController.instance.currentLanguage;
+    final isHy = l10n.locale.languageCode == 'hy';
+    final isRu = l10n.locale.languageCode == 'ru';
 
     return BlocConsumer<LoginPageCubit, LoginPageState>(
       listener: (context, state) {
@@ -491,7 +493,9 @@ class _LoginPageContentState extends State<_LoginPageContent> {
                                 );
                               },
                         child: Text(
-                          'Ակտիվացնել Սրահի/Մասնագետի հաշիվը',
+                          isHy
+                              ? 'Ակտիվացնել մասնագետի հաշիվը'
+                              : (isRu ? 'Активировать аккаунт специалиста' : 'Activate Specialist Account'),
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: colorScheme.onSurfaceVariant,

@@ -87,7 +87,7 @@ Future<void> initDependencies() async {
   );
 
   sl.registerFactory<AccountActivationPageCubit>(
-    () => AccountActivationPageCubit(),
+    () => AccountActivationPageCubit(authRemoteDataSource: sl()),
   );
 
   sl.registerFactory<OtpPageCubit>(

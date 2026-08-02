@@ -1,16 +1,27 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../features/auth/data/datasource/remote/auth_remote_datasource.dart';
 import 'account_activation_page_state.dart';
 
 class AccountActivationPageCubit extends Cubit<AccountActivationPageState> {
-  AccountActivationPageCubit() : super(AccountActivationPageInitial());
+  final AuthRemoteDataSource authRemoteDataSource;
 
-  Future<void> activateAccount(String email, String password) async {
+  AccountActivationPageCubit({required this.authRemoteDataSource})
+      : super(AccountActivationPageInitial());
+
+  Future<void> activateAccount({
+    required String phone,
+    required String email,
+    required String password,
+  }) async {
     emit(AccountActivationPageLoading());
     try {
-      await Future.delayed(const Duration(milliseconds: 1000));
+      await authRemoteDataSource.activateSpecialist(phone, email, password);
       emit(AccountActivationPageSuccess());
     } catch (e) {
-      emit(AccountActivationPageError(e.toString()));
+      final msg = e.toString().contains('message')
+          ? e.toString()
+          : 'Ակտիվացման սխալ: Խնդրում ենք ստուգել տվյալները կամ կապ հաստատել ադմինիստրատորի հետ:';
+      emit(AccountActivationPageError(msg));
     }
   }
 }

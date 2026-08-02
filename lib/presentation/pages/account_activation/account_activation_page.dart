@@ -26,6 +26,7 @@ class _AccountActivationPageContent extends StatefulWidget {
 
 class _AccountActivationPageContentState extends State<_AccountActivationPageContent> {
   final _formKey = GlobalKey<FormState>();
+  final _phoneController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
@@ -35,6 +36,7 @@ class _AccountActivationPageContentState extends State<_AccountActivationPageCon
 
   @override
   void dispose() {
+    _phoneController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
@@ -43,9 +45,12 @@ class _AccountActivationPageContentState extends State<_AccountActivationPageCon
 
   void _onActivate(BuildContext context) {
     if (_formKey.currentState?.validate() ?? false) {
+      final rawPhone = _phoneController.text.replaceAll(' ', '').trim();
+      final phone = rawPhone.startsWith('+374') ? rawPhone : '+374$rawPhone';
       context.read<AccountActivationPageCubit>().activateAccount(
-            _emailController.text.trim(),
-            _passwordController.text.trim(),
+            phone: phone,
+            email: _emailController.text.trim(),
+            password: _passwordController.text.trim(),
           );
     }
   }
@@ -59,17 +64,18 @@ class _AccountActivationPageContentState extends State<_AccountActivationPageCon
     final isHy = l10n.locale.languageCode == 'hy';
     final isRu = l10n.locale.languageCode == 'ru';
 
-    final title = isHy ? 'Ակտիվացնել հաշիվը' : (isRu ? 'Активировать аккаунт' : 'Activate Account');
+    final title = isHy ? 'Ակտիվացնել մասնագետի հաշիվը' : (isRu ? 'Активировать аккаунт специалиста' : 'Activate Specialist Account');
     final desc = isHy
-        ? 'Մուտքագրեք ձեր էլ. հասցեն և սահմանեք նոր գաղտնաբառ՝ ձեր հաշիվն ակտիվացնելու համար:'
+        ? 'Մուտքագրեք ադմինիստրատորի կողմից գրանցված հեռախոսահամարը, էլ. հասցեն և սահմանեք գաղտնաբառ:'
         : (isRu
-            ? 'Введите ваш email и установите новый пароль, чтобы активировать аккаунт.'
-            : 'Enter your email and set a new password to activate your account.');
+            ? 'Введите номер телефона, зарегистрированный администратором, email и установите пароль.'
+            : 'Enter the phone number registered by admin, email, and set a password.');
+    final phoneLabel = isHy ? 'Հեռախոսահամար' : (isRu ? 'Номер телефона' : 'Phone Number');
     final emailLabel = isHy ? 'Էլ. հասցե' : (isRu ? 'Электронная почта' : 'Email Address');
     final passwordLabel = isHy ? 'Նոր Գաղտնաբառ' : (isRu ? 'Новый Пароль' : 'New Password');
     final confirmPasswordLabel =
         isHy ? 'Հաստատել Գաղտնաբառը' : (isRu ? 'Подтвердите Пароль' : 'Confirm Password');
-    final activateBtn = isHy ? 'Ակտիվացնել' : (isRu ? 'Активировать' : 'Activate');
+    final activateBtn = isHy ? 'Ակտիվացնել Հաշիվը' : (isRu ? 'Активировать Аккаунт' : 'Activate Account');
 
     return BlocConsumer<AccountActivationPageCubit, AccountActivationPageState>(
       listener: (context, state) {
@@ -78,15 +84,15 @@ class _AccountActivationPageContentState extends State<_AccountActivationPageCon
             SnackBar(
               content: Text(
                 isHy
-                    ? 'Հաշիվն ակտիվացված է: Այժմ կարող եք մուտք գործել:'
-                    : (isRu ? 'Аккаунт активирован. Теперь вы можете войти.' : 'Account activated successfully. You can now login.'),
+                    ? 'Մասնագետի հաշիվն ակտիվացված է: Դուք մուտք եք գործել:'
+                    : (isRu ? 'Аккаунт специалиста активирован. Вы вошли в систему.' : 'Specialist account activated. You are now logged in.'),
               ),
               backgroundColor: Colors.green,
               behavior: SnackBarBehavior.floating,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
           );
-          Navigator.of(context).pop();
+          Navigator.of(context).popUntil((route) => route.isFirst);
         } else if (state is AccountActivationPageError) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -135,12 +141,21 @@ class _AccountActivationPageContentState extends State<_AccountActivationPageCon
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-
-
+                      Container(
+                        width: 60,
+                        height: 60,
+                        margin: const EdgeInsets.only(bottom: 16),
+                        decoration: BoxDecoration(
+                          color: colorScheme.primary.withValues(alpha: 0.1),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(Icons.badge_outlined, size: 32, color: colorScheme.primary),
+                      ),
                       Text(
                         title,
+                        textAlign: TextAlign.center,
                         style: TextStyle(
-                          fontSize: 22,
+                          fontSize: 20,
                           fontWeight: FontWeight.bold,
                           color: colorScheme.onSurface,
                         ),
@@ -155,7 +170,27 @@ class _AccountActivationPageContentState extends State<_AccountActivationPageCon
                           height: 1.4,
                         ),
                       ),
-                      const SizedBox(height: 28),
+                      const SizedBox(height: 24),
+
+                      // Phone field
+                      TextFormField(
+                        controller: _phoneController,
+                        keyboardType: TextInputType.phone,
+                        enabled: !isLoading,
+                        decoration: InputDecoration(
+                          hintText: '99 12 34 56',
+                          labelText: phoneLabel,
+                          prefixIcon: Icon(Icons.phone_outlined, color: colorScheme.onSurfaceVariant),
+                          prefixText: '+374 ',
+                        ),
+                        validator: (value) {
+                          if (value == null || value.trim().isEmpty) {
+                            return isHy ? 'Հեռախոսահամարը պարտադիր է' : (isRu ? 'Номер телефона обязателен' : 'Phone is required');
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 16),
 
                       // Email field
                       TextFormField(
@@ -163,7 +198,8 @@ class _AccountActivationPageContentState extends State<_AccountActivationPageCon
                         keyboardType: TextInputType.emailAddress,
                         enabled: !isLoading,
                         decoration: InputDecoration(
-                          hintText: emailLabel,
+                          hintText: 'example@gmail.com',
+                          labelText: emailLabel,
                           prefixIcon: Icon(Icons.email_outlined, color: colorScheme.onSurfaceVariant),
                         ),
                         validator: (value) {

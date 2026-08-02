@@ -7,6 +7,7 @@ import '../../models/user_model.dart';
 abstract class AuthRemoteDataSource {
   Future<UserModel> login(String phone, String password);
   Future<UserModel> register(String phone, String password, {String? fullName});
+  Future<UserModel> activateSpecialist(String phone, String email, String password);
   Future<bool> verifyOtp(String contact, String code);
 }
 
@@ -21,6 +22,25 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       ApiConstants.login,
       data: {
         'phone': phone,
+        'password': password,
+      },
+    );
+    final data = response.data as Map<String, dynamic>;
+    final token = data['token']?.toString() ?? data['accessToken']?.toString() ?? 'valid_token_${DateTime.now().millisecondsSinceEpoch}';
+    final userMap = data['user'] is Map<String, dynamic> ? data['user'] as Map<String, dynamic> : data;
+
+    await AuthTokenService.saveSession(token: token, userData: userMap);
+
+    return UserModel.fromJson(userMap);
+  }
+
+  @override
+  Future<UserModel> activateSpecialist(String phone, String email, String password) async {
+    final response = await dioClient.post(
+      ApiConstants.activateSpecialist,
+      data: {
+        'phone': phone,
+        'email': email,
         'password': password,
       },
     );

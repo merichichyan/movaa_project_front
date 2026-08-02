@@ -60,7 +60,7 @@ class HomeRemoteDataSourceImpl implements HomeRemoteDataSource {
       return _cachedSpecialists!;
     }
     try {
-      final response = await dioClient.get('${AppEnvironment.apiBaseUrl}/specialists');
+      final response = await dioClient.get('${AppEnvironment.apiBaseUrl}/specialists?activeOnly=true');
       if (response.data is List) {
         _cachedSpecialists = (response.data as List)
             .map((item) => SpecialistModel.fromJson(item as Map<String, dynamic>))
