@@ -68,6 +68,21 @@ class _HelpSupportPageState extends State<HelpSupportPage> {
             'answer':
                 'No, booking through movaa is completely free of charge. You only pay for the service directly at the salon or to the specialist.',
           },
+          {
+            'question': 'Can I manage multiple branches?',
+            'answer':
+                'Yes, you can easily manage one or multiple branches from a single account.',
+          },
+          {
+            'question': 'Can I change the number of specialists later?',
+            'answer':
+                'Yes, you can increase or decrease the number of specialists at any time directly from your control panel.',
+          },
+          {
+            'question': 'Is there a contract or long-term commitment?',
+            'answer':
+                'No, all plans are monthly, and you can cancel anytime without penalties. For long-term plans, your subscription will remain active until the end of the paid period.',
+          },
         ];
       case 'ru':
         return [
@@ -86,6 +101,21 @@ class _HelpSupportPageState extends State<HelpSupportPage> {
             'answer':
                 'Нет, бронирование через приложение movaa абсолютно бесплатно. Вы оплачиваете только стоимость услуги мастеру или в салоне.',
           },
+          {
+            'question': 'Могу ли я управлять несколькими филиалами?',
+            'answer':
+                'Да, вы можете легко управлять одним или несколькими филиалами из одного аккаунта.',
+          },
+          {
+            'question': 'Могу ли я позже изменить количество специалистов?',
+            'answer':
+                'Да, вы можете в любое время увеличить или уменьшить количество специалистов из вашей панели управления.',
+          },
+          {
+            'question': 'Есть ли контракт или обязательства?',
+            'answer':
+                'Нет, все тарифы ежемесячные, и вы можете отменить подписку в любое время без штрафов. При использовании долгосрочных планов ваша подписка останется активной до окончания оплаченного периода.',
+          },
         ];
       default: // 'hy'
         return [
@@ -103,6 +133,21 @@ class _HelpSupportPageState extends State<HelpSupportPage> {
             'question': 'Կա՞ արդյոք հավելյալ վճար օնլայն գրանցման համար:',
             'answer':
                 'Ոչ, movaa հավելվածով ամրագրումն անվճար է: Դուք վճարում եք միայն մատուցված ծառայության համար տեղում:',
+          },
+          {
+            'question': 'Կարո՞ղ եմ կառավարել մի քանի մասնաճյուղ:',
+            'answer':
+                'Այո, Դուք կարող եք կառավարել Ձեր մեկ կամ մի քանի մասնաճյուղերը մեկ անձնական հաշվից:',
+          },
+          {
+            'question': 'Կարո՞ղ եմ հետագայում ավելացնել մասնագետների թիվը:',
+            'answer':
+                'Այո, ցանկացած պահի կարող եք ավելացնել կամ պակասեցնել մասնագետների քանակը Ձեր կառավարման վահանակից:',
+          },
+          {
+            'question': 'Կա՞ պայմանագիր կամ պարտավորություն:',
+            'answer':
+                'Ոչ, բոլոր պլանները ամսական են, և ցանկացած պահի կարող եք չեղարկել առանց տուգանքի: Երկարաժամկետ պլաններից օգտվելու դեպքում Ձեր պլանը կշարունակի ակտիվ մնալ մինչև ժամկետի ավարտը:',
           },
         ];
     }
