@@ -6,6 +6,9 @@ import '../../../core/services/auth_token_service.dart';
 import '../../../core/services/favorites_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../login/login_page.dart';
+import '../../../core/di/injection_container.dart';
+import '../../../features/home/data/datasources/home_remote_datasource.dart';
+import '../../../features/home/data/models/specialist_model.dart';
 import 'privacy_security_page.dart';
 import 'help_support_page.dart';
 
@@ -19,7 +22,13 @@ class ProfilePage extends StatefulWidget {
 class _ProfilePageState extends State<ProfilePage> {
   String? _fullName;
   String _phone = '—';
+  String? _email;
   String? _avatarUrl;
+  bool _isSpecialist = false;
+  String? _jobTitle;
+  int _experienceYears = 0;
+  String? _bio;
+  String? _workingHours;
   bool _isLoading = true;
 
   String get _currentLang => LanguageController.instance.currentLanguage.code;
@@ -47,13 +56,56 @@ class _ProfilePageState extends State<ProfilePage> {
       final userData = await AuthTokenService.getUserData();
       if (userData != null) {
         final name = userData['fullName'] ?? userData['name'] ?? userData['phone'];
-        final phone = userData['phone'] ?? userData['email'] ?? '—';
+        final phone = userData['phone'] ?? '—';
+        final email = userData['email'];
         final avatar = userData['avatarUrl'] ?? userData['logoUrl'];
+        final role = (userData['role'] ?? '').toString().toLowerCase();
+
+        bool isSpec = role == 'specialist';
+        String? jobTitle;
+        int expYears = 0;
+        String? bio;
+        String? workingHours;
+        String? salonName;
+
+        if (isSpec) {
+          try {
+            final specialists = await sl<HomeRemoteDataSource>().getSpecialists(forceRefresh: true);
+            final userPhoneClean = phone.toString().replaceAll(RegExp(r'\D'), '');
+            final userEmailClean = (email ?? '').toString().trim().toLowerCase();
+
+            SpecialistModel? match;
+            for (final sp in specialists) {
+              final spPhoneClean = (sp.phone ?? '').replaceAll(RegExp(r'\D'), '');
+              final spEmailClean = (sp.rawJson['email'] ?? '').toString().trim().toLowerCase();
+              if ((userPhoneClean.isNotEmpty && spPhoneClean.contains(userPhoneClean)) ||
+                  (userEmailClean.isNotEmpty && spEmailClean == userEmailClean)) {
+                match = sp;
+                break;
+              }
+            }
+
+            if (match != null) {
+              jobTitle = match.jobTitle;
+              expYears = match.experienceYears;
+              bio = match.bio;
+              workingHours = match.workingHours;
+              salonName = match.salonName;
+            }
+          } catch (_) {}
+        }
+
         if (mounted) {
           setState(() {
             _fullName = name?.toString();
             _phone = phone.toString();
+            _email = email?.toString();
             _avatarUrl = avatar?.toString();
+            _isSpecialist = isSpec;
+            _jobTitle = jobTitle;
+            _experienceYears = expYears;
+            _bio = bio;
+            _workingHours = workingHours;
             _isLoading = false;
           });
         }
@@ -399,29 +451,248 @@ class _ProfilePageState extends State<ProfilePage> {
                             color: AppColors.textPrimary,
                           ),
                         ),
-                        const SizedBox(height: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF4F4F9),
-                            borderRadius: BorderRadius.circular(12),
+                        if (_jobTitle != null && _jobTitle!.trim().isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            _jobTitle!,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.primary,
+                            ),
                           ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.phone_outlined, size: 13, color: AppColors.primary),
-                              const SizedBox(width: 6),
-                              Text(
-                                _phone,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF6E6E85),
+                        ],
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          alignment: WrapAlignment.center,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF4F4F9),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.phone_outlined, size: 14, color: AppColors.primary),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    _phone,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF6E6E85),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (_email != null && _email!.trim().isNotEmpty)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF4F4F9),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.email_outlined, size: 14, color: AppColors.primary),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      _email!,
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFF6E6E85),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                            ],
-                          ),
+                          ],
                         ),
+                        if (_isSpecialist) ...[
+                          const SizedBox(height: 20),
+                          const Divider(height: 1, color: Color(0xFFF0EFF5)),
+                          const SizedBox(height: 20),
+
+                          if (_experienceYears > 0)
+                            Container(
+                              margin: const EdgeInsets.only(bottom: 12),
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF8F7FF),
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(color: AppColors.primary.withValues(alpha: 0.1)),
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(10),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.primary.withValues(alpha: 0.12),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: const Icon(Icons.workspace_premium_rounded, color: AppColors.primary, size: 20),
+                                  ),
+                                  const SizedBox(width: 14),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        const Text(
+                                          'ՓՈՐՁԱՌՈՒԹՅՈՒՆ',
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w700,
+                                            color: Color(0xFF8C8CA1),
+                                            letterSpacing: 0.5,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          '$_experienceYears տարի',
+                                          style: const TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.textPrimary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+
+                          if (_workingHours != null && _workingHours!.trim().isNotEmpty)
+                            Container(
+                              margin: const EdgeInsets.only(bottom: 12),
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF8F7FF),
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(color: AppColors.primary.withValues(alpha: 0.12)),
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(10),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.primary.withValues(alpha: 0.12),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: const Icon(Icons.access_time_filled_rounded, color: AppColors.primary, size: 20),
+                                  ),
+                                  const SizedBox(width: 14),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        const Text(
+                                          'ԱՇԽԱՏԱՆՔԱՅԻՆ ԺԱՄԵՐ ԵՎ ՍՐԱՀՆԵՐ',
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w700,
+                                            color: Color(0xFF8C8CA1),
+                                            letterSpacing: 0.5,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 8),
+                                        ..._workingHours!
+                                            .split('|')
+                                            .map((e) => e.trim())
+                                            .where((e) => e.isNotEmpty)
+                                            .map((entry) {
+                                          final parts = entry.split(':');
+                                          String salonName = entry;
+                                          String? timeSlot;
+                                          if (parts.length >= 2 && !entry.startsWith('http')) {
+                                            salonName = parts[0].trim();
+                                            timeSlot = parts.sublist(1).join(':').trim();
+                                          }
+
+                                          return Padding(
+                                            padding: const EdgeInsets.only(bottom: 8.0),
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  salonName,
+                                                  style: const TextStyle(
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.bold,
+                                                    color: AppColors.textPrimary,
+                                                  ),
+                                                ),
+                                                if (timeSlot != null && timeSlot.isNotEmpty) ...[
+                                                  const SizedBox(height: 2),
+                                                  Text(
+                                                    timeSlot,
+                                                    style: const TextStyle(
+                                                      fontSize: 12,
+                                                      fontWeight: FontWeight.w600,
+                                                      color: Color(0xFF6E6E85),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ],
+                                            ),
+                                          );
+                                        }),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+
+                          if (_bio != null && _bio!.trim().isNotEmpty)
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF8F7FF),
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(color: AppColors.primary.withValues(alpha: 0.1)),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Icon(Icons.notes_rounded, size: 16, color: AppColors.primary),
+                                      const SizedBox(width: 6),
+                                      const Text(
+                                        'ՆԿԱՐԱԳՐՈՒԹՅՈՒՆ',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFF8C8CA1),
+                                          letterSpacing: 0.5,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    _bio!,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      color: AppColors.textPrimary,
+                                      height: 1.45,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
                       ],
                     ),
                   ),

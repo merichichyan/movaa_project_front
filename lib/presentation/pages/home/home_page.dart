@@ -40,6 +40,7 @@ class _HomePageContent extends StatefulWidget {
 class _HomePageContentState extends State<_HomePageContent> {
   List<BookingModel> _userBookings = [];
   bool _isLoadingUserBookings = false;
+  bool _isSpecialist = false;
 
   @override
   void initState() {
@@ -80,11 +81,10 @@ class _HomePageContentState extends State<_HomePageContent> {
     await FavoritesService.instance.loadUserFavorites();
     final userData = await AuthTokenService.getUserData();
     if (mounted && userData != null) {
-      final name = userData['fullName'] ?? userData['name'] ?? userData['phone'];
-      if (name != null && name.toString().trim().isNotEmpty) {
-        setState(() {
-        });
-      }
+      final role = (userData['role'] ?? '').toString().toLowerCase();
+      setState(() {
+        _isSpecialist = role == 'specialist';
+      });
     }
   }
 
@@ -684,273 +684,281 @@ class _HomePageContentState extends State<_HomePageContent> {
                                     ],
                                   ),
 
-                                  const SizedBox(height: 16),
+                                  if (!_isSpecialist) ...[
+                                    const SizedBox(height: 16),
 
-                                  // Subtitle & Title
-                                  Text(
-                                    _t('headerSubtitle'),
-                                    style: const TextStyle(
-                                      color: Colors.white70,
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w500,
+                                    // Subtitle & Title
+                                    Text(
+                                      _t('headerSubtitle'),
+                                      style: const TextStyle(
+                                        color: Colors.white70,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w500,
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    _t('headerTitle'),
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 22,
-                                      fontWeight: FontWeight.bold,
-                                      letterSpacing: -0.4,
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      _t('headerTitle'),
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.bold,
+                                        letterSpacing: -0.4,
+                                      ),
                                     ),
-                                  ),
 
-                                  const SizedBox(height: 18),
+                                    const SizedBox(height: 18),
 
-                                  // EMBEDDED WHITE SEARCH INPUT WITH FILTER BUTTON PILL
-                                  Container(
-                                    width: double.infinity,
-                                    height: 48,
-                                    padding: const EdgeInsets.only(left: 16, right: 5),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white,
-                                      borderRadius: BorderRadius.circular(24),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: Colors.black.withValues(alpha: 0.08),
-                                          blurRadius: 16,
-                                          offset: const Offset(0, 4),
-                                        ),
-                                      ],
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Icon(Icons.search_rounded, color: Colors.grey[400], size: 20),
-                                        const SizedBox(width: 10),
-                                        Expanded(
-                                          child: TextField(
-                                            onChanged: (val) => context.read<HomePageCubit>().updateSearchQuery(val),
-                                            style: const TextStyle(fontSize: 13, color: AppColors.textPrimary, fontWeight: FontWeight.w400),
-                                            decoration: InputDecoration(
-                                              hintText: _t('searchHint'),
-                                              hintStyle: TextStyle(color: Colors.grey[400], fontSize: 12),
-                                              border: InputBorder.none,
-                                              enabledBorder: InputBorder.none,
-                                              focusedBorder: InputBorder.none,
-                                              disabledBorder: InputBorder.none,
-                                              errorBorder: InputBorder.none,
-                                              focusedErrorBorder: InputBorder.none,
-                                              isDense: true,
-                                              contentPadding: EdgeInsets.zero,
+                                    // EMBEDDED WHITE SEARCH INPUT WITH FILTER BUTTON PILL
+                                    Container(
+                                      width: double.infinity,
+                                      height: 48,
+                                      padding: const EdgeInsets.only(left: 16, right: 5),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        borderRadius: BorderRadius.circular(24),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: Colors.black.withValues(alpha: 0.08),
+                                            blurRadius: 16,
+                                            offset: const Offset(0, 4),
+                                          ),
+                                        ],
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.search_rounded, color: Colors.grey[400], size: 20),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: TextField(
+                                              onChanged: (val) => context.read<HomePageCubit>().updateSearchQuery(val),
+                                              style: const TextStyle(fontSize: 13, color: AppColors.textPrimary, fontWeight: FontWeight.w400),
+                                              decoration: InputDecoration(
+                                                hintText: _t('searchHint'),
+                                                hintStyle: TextStyle(color: Colors.grey[400], fontSize: 12),
+                                                border: InputBorder.none,
+                                                enabledBorder: InputBorder.none,
+                                                focusedBorder: InputBorder.none,
+                                                disabledBorder: InputBorder.none,
+                                                errorBorder: InputBorder.none,
+                                                focusedErrorBorder: InputBorder.none,
+                                                isDense: true,
+                                                contentPadding: EdgeInsets.zero,
+                                              ),
                                             ),
                                           ),
-                                        ),
-                                        if (loadedState.searchQuery.isNotEmpty)
-                                          GestureDetector(
-                                            onTap: () => context.read<HomePageCubit>().updateSearchQuery(''),
-                                            child: const Padding(
-                                              padding: EdgeInsets.only(right: 8.0),
-                                              child: Icon(Icons.cancel_rounded, color: Colors.grey, size: 18),
+                                          if (loadedState.searchQuery.isNotEmpty)
+                                            GestureDetector(
+                                              onTap: () => context.read<HomePageCubit>().updateSearchQuery(''),
+                                              child: const Padding(
+                                                padding: EdgeInsets.only(right: 8.0),
+                                                child: Icon(Icons.cancel_rounded, color: Colors.grey, size: 18),
+                                              ),
                                             ),
-                                          ),
-                                      ],
+                                        ],
+                                      ),
                                     ),
-                                  ),
+                                  ],
                                 ],
                               ),
                             ),
                           ),
 
                           // DYNAMIC SPECIAL OFFER BANNER
-                          SliverToBoxAdapter(
-                            child: _buildSpecialOfferBanner(loadedState, isDesktop),
-                          ),
+                          if (!_isSpecialist)
+                            SliverToBoxAdapter(
+                              child: _buildSpecialOfferBanner(loadedState, isDesktop),
+                            ),
 
                           // CATEGORY HORIZONTAL PILL CHIPS ROW
-                          SliverToBoxAdapter(
-                            child: Container(
-                              color: const Color(0xFFFAFAFC),
-                              padding: const EdgeInsets.symmetric(vertical: 16.0),
-                              child: SizedBox(
-                                height: 44,
-                                width: double.infinity,
-                                child: ListView.separated(
-                                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                                  scrollDirection: Axis.horizontal,
-                                  itemCount: categories.length,
-                                  separatorBuilder: (_, __) => const SizedBox(width: 10),
-                                  itemBuilder: (ctx, i) {
-                                    final isSelected = loadedState.selectedCategoryIndex == i;
-                                    final cat = categories[i];
+                          if (!_isSpecialist)
+                            SliverToBoxAdapter(
+                              child: Container(
+                                color: const Color(0xFFFAFAFC),
+                                padding: const EdgeInsets.symmetric(vertical: 16.0),
+                                child: SizedBox(
+                                  height: 44,
+                                  width: double.infinity,
+                                  child: ListView.separated(
+                                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                                    scrollDirection: Axis.horizontal,
+                                    itemCount: categories.length,
+                                    separatorBuilder: (_, __) => const SizedBox(width: 10),
+                                    itemBuilder: (ctx, i) {
+                                      final isSelected = loadedState.selectedCategoryIndex == i;
+                                      final cat = categories[i];
 
-                                    final activeBg = const Color(0xFF6E4AFF);
-                                    final activeText = Colors.white;
+                                      final activeBg = const Color(0xFF6E4AFF);
+                                      final activeText = Colors.white;
 
-                                    return InkWell(
-                                      onTap: () => context.read<HomePageCubit>().selectCategory(i),
-                                      borderRadius: BorderRadius.circular(22),
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                                        decoration: BoxDecoration(
-                                          color: isSelected ? activeBg : Colors.white,
-                                          borderRadius: BorderRadius.circular(22),
-                                          border: isSelected ? null : Border.all(color: const Color(0xFFF0EFF5)),
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Icon(
-                                              cat['icon'] as IconData,
-                                              size: 18,
-                                              color: isSelected ? Colors.white : const Color(0xFF6E4AFF),
-                                            ),
-                                            const SizedBox(width: 8),
-                                            Text(
-                                              cat['label'],
-                                              style: TextStyle(
-                                                color: isSelected ? activeText : const Color(0xFF1A1A1A),
-                                                fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                                                fontSize: 13,
+                                      return InkWell(
+                                        onTap: () => context.read<HomePageCubit>().selectCategory(i),
+                                        borderRadius: BorderRadius.circular(22),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                                          decoration: BoxDecoration(
+                                            color: isSelected ? activeBg : Colors.white,
+                                            borderRadius: BorderRadius.circular(22),
+                                            border: isSelected ? null : Border.all(color: const Color(0xFFF0EFF5)),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                cat['icon'] as IconData,
+                                                size: 18,
+                                                color: isSelected ? Colors.white : const Color(0xFF6E4AFF),
                                               ),
-                                            ),
-                                          ],
+                                              const SizedBox(width: 8),
+                                              Text(
+                                                cat['label'],
+                                                style: TextStyle(
+                                                  color: isSelected ? activeText : const Color(0xFF1A1A1A),
+                                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                                                  fontSize: 13,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
                                         ),
-                                      ),
-                                    );
-                                  },
+                                      );
+                                    },
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
 
                           // SECTION 1: NEARBY / TOP SALONS
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      _t('topSalons'),
-                                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
+                          if (!_isSpecialist)
+                            SliverToBoxAdapter(
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        _t('topSalons'),
+                                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
                                     ),
-                                  ),
-                                  TextButton(
-                                    onPressed: () {
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) => SalonsListPage(
-                                            salons: salons,
-                                            categories: categories,
+                                    TextButton(
+                                      onPressed: () {
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) => SalonsListPage(
+                                              salons: salons,
+                                              categories: categories,
+                                            ),
                                           ),
-                                        ),
-                                      );
-                                    },
-                                    style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                                    child: Text(_t('seeAll'), style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 11)),
-                                  ),
-                                ],
+                                        );
+                                      },
+                                      style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                                      child: Text(_t('seeAll'), style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 11)),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
 
-                          SliverToBoxAdapter(
-                            child: loadedState.isLoadingSalons
-                                ? const SizedBox(
-                                    height: 180,
-                                    child: Center(child: CircularProgressIndicator(color: AppColors.primary)),
-                                  )
-                                : filteredSalons.isEmpty
-                                    ? Container(
-                                        height: 100,
-                                        margin: const EdgeInsets.symmetric(horizontal: 16),
-                                        decoration: BoxDecoration(
-                                          color: Colors.white,
-                                          borderRadius: BorderRadius.circular(20),
+                          if (!_isSpecialist)
+                            SliverToBoxAdapter(
+                              child: loadedState.isLoadingSalons
+                                  ? const SizedBox(
+                                      height: 180,
+                                      child: Center(child: CircularProgressIndicator(color: AppColors.primary)),
+                                    )
+                                  : filteredSalons.isEmpty
+                                      ? Container(
+                                          height: 100,
+                                          margin: const EdgeInsets.symmetric(horizontal: 16),
+                                          decoration: BoxDecoration(
+                                            color: Colors.white,
+                                            borderRadius: BorderRadius.circular(20),
+                                          ),
+                                          child: Center(
+                                            child: Text(_t('noSalons'), style: const TextStyle(color: Colors.grey, fontSize: 13)),
+                                          ),
+                                        )
+                                      : SizedBox(
+                                          height: 205,
+                                          child: ListView.separated(
+                                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                                            scrollDirection: Axis.horizontal,
+                                            itemCount: filteredSalons.length > 5 ? 5 : filteredSalons.length,
+                                            separatorBuilder: (_, __) => const SizedBox(width: 14),
+                                            itemBuilder: (ctx, i) => _buildSalonCard(filteredSalons[i], width: 260),
+                                          ),
                                         ),
-                                        child: Center(
-                                          child: Text(_t('noSalons'), style: const TextStyle(color: Colors.grey, fontSize: 13)),
-                                        ),
-                                      )
-                                    : SizedBox(
-                                        height: 205,
-                                        child: ListView.separated(
-                                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                                          scrollDirection: Axis.horizontal,
-                                          itemCount: filteredSalons.length > 5 ? 5 : filteredSalons.length,
-                                          separatorBuilder: (_, __) => const SizedBox(width: 14),
-                                          itemBuilder: (ctx, i) => _buildSalonCard(filteredSalons[i], width: 260),
-                                        ),
-                                      ),
-                          ),
+                            ),
 
                           // SECTION 2: TOP SPECIALISTS
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      _t('topSpecialists'),
-                                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
+                          if (!_isSpecialist)
+                            SliverToBoxAdapter(
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        _t('topSpecialists'),
+                                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
                                     ),
-                                  ),
-                                  TextButton(
-                                    onPressed: () {
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) => SpecialistsListPage(
-                                            specialists: specialists,
-                                            categories: categories,
+                                    TextButton(
+                                      onPressed: () {
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) => SpecialistsListPage(
+                                              specialists: specialists,
+                                              categories: categories,
+                                            ),
                                           ),
-                                        ),
-                                      );
-                                    },
-                                    style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                                    child: Text(_t('seeAll'), style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 11)),
-                                  ),
-                                ],
+                                        );
+                                      },
+                                      style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                                      child: Text(_t('seeAll'), style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 11)),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
 
-                          SliverToBoxAdapter(
-                            child: loadedState.isLoadingSpecialists
-                                ? const SizedBox(
-                                    height: 180,
-                                    child: Center(child: CircularProgressIndicator(color: AppColors.primary)),
-                                  )
-                                : filteredSpecialists.isEmpty
-                                    ? Container(
-                                        height: 100,
-                                        margin: const EdgeInsets.symmetric(horizontal: 16),
-                                        decoration: BoxDecoration(
-                                          color: Colors.white,
-                                          borderRadius: BorderRadius.circular(20),
+                          if (!_isSpecialist)
+                            SliverToBoxAdapter(
+                              child: loadedState.isLoadingSpecialists
+                                  ? const SizedBox(
+                                      height: 180,
+                                      child: Center(child: CircularProgressIndicator(color: AppColors.primary)),
+                                    )
+                                  : filteredSpecialists.isEmpty
+                                      ? Container(
+                                          height: 100,
+                                          margin: const EdgeInsets.symmetric(horizontal: 16),
+                                          decoration: BoxDecoration(
+                                            color: Colors.white,
+                                            borderRadius: BorderRadius.circular(20),
+                                          ),
+                                          child: Center(
+                                            child: Text(_t('noSpecialists'), style: const TextStyle(color: Colors.grey, fontSize: 13)),
+                                          ),
+                                        )
+                                      : SizedBox(
+                                          height: 115,
+                                          child: ListView.separated(
+                                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                                            scrollDirection: Axis.horizontal,
+                                            itemCount: filteredSpecialists.length > 5 ? 5 : filteredSpecialists.length,
+                                            separatorBuilder: (_, __) => const SizedBox(width: 16),
+                                            itemBuilder: (ctx, i) => _buildSpecialistListItem(filteredSpecialists[i]),
+                                          ),
                                         ),
-                                        child: Center(
-                                          child: Text(_t('noSpecialists'), style: const TextStyle(color: Colors.grey, fontSize: 13)),
-                                        ),
-                                      )
-                                    : SizedBox(
-                                        height: 115,
-                                        child: ListView.separated(
-                                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                                          scrollDirection: Axis.horizontal,
-                                          itemCount: filteredSpecialists.length > 5 ? 5 : filteredSpecialists.length,
-                                          separatorBuilder: (_, __) => const SizedBox(width: 16),
-                                          itemBuilder: (ctx, i) => _buildSpecialistListItem(filteredSpecialists[i]),
-                                        ),
-                                      ),
-                          ),
+                            ),
 
                           const SliverToBoxAdapter(child: SizedBox(height: 40)),
                         ],
@@ -972,26 +980,47 @@ class _HomePageContentState extends State<_HomePageContent> {
                 },
               ),
               bottomNavigationBar: MediaQuery.of(context).size.width < 1024
-                  ? BottomNavigationBar(
-                      currentIndex: loadedState.currentNavIndex > 3 ? 0 : loadedState.currentNavIndex,
-                      onTap: (index) {
-                        if (index == 1 && _userBookings.isEmpty && !_isLoadingUserBookings) {
-                          _loadUserBookings();
-                        }
-                        context.read<HomePageCubit>().changeNavIndex(index);
-                      },
-                      selectedItemColor: AppColors.primary,
-                      unselectedItemColor: const Color(0xFF9A9AB0),
-                      type: BottomNavigationBarType.fixed,
-                      selectedFontSize: 10,
-                      unselectedFontSize: 10,
-                      items: [
+                  ? () {
+                      final items = [
                         BottomNavigationBarItem(icon: const Icon(Icons.home_rounded), label: _t('navHome')),
-                        BottomNavigationBarItem(icon: const Icon(Icons.calendar_today_rounded), label: _t('navBookings')),
-                        BottomNavigationBarItem(icon: const Icon(Icons.favorite_border_rounded), label: _t('favorites')),
+                        if (!_isSpecialist) ...[
+                          BottomNavigationBarItem(icon: const Icon(Icons.calendar_today_rounded), label: _t('navBookings')),
+                          BottomNavigationBarItem(icon: const Icon(Icons.favorite_border_rounded), label: _t('favorites')),
+                        ],
                         BottomNavigationBarItem(icon: const Icon(Icons.person_outline_rounded), label: _t('navProfile')),
-                      ],
-                    )
+                      ];
+
+                      int displayIndex = loadedState.currentNavIndex;
+                      if (_isSpecialist) {
+                        if (displayIndex == 3) {
+                          displayIndex = 1;
+                        } else {
+                          displayIndex = 0;
+                        }
+                      } else if (displayIndex > 3) {
+                        displayIndex = 0;
+                      }
+
+                      return BottomNavigationBar(
+                        currentIndex: displayIndex,
+                        onTap: (index) {
+                          int targetIndex = index;
+                          if (_isSpecialist) {
+                            targetIndex = index == 1 ? 3 : 0;
+                          }
+                          if (targetIndex == 1 && _userBookings.isEmpty && !_isLoadingUserBookings) {
+                            _loadUserBookings();
+                          }
+                          context.read<HomePageCubit>().changeNavIndex(targetIndex);
+                        },
+                        selectedItemColor: AppColors.primary,
+                        unselectedItemColor: const Color(0xFF9A9AB0),
+                        type: BottomNavigationBarType.fixed,
+                        selectedFontSize: 10,
+                        unselectedFontSize: 10,
+                        items: items,
+                      );
+                    }()
                   : null,
             );
           },
