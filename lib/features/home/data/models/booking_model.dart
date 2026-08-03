@@ -13,6 +13,7 @@ class BookingModel {
   final bool isNoShow;
   final String? salonId;
   final String? salonName;
+  final String status;
 
   const BookingModel({
     required this.id,
@@ -29,6 +30,7 @@ class BookingModel {
     required this.isNoShow,
     this.salonId,
     this.salonName,
+    this.status = 'Confirmed',
   });
 
   factory BookingModel.fromJson(Map<String, dynamic> json) => BookingModel(
@@ -50,6 +52,7 @@ class BookingModel {
         isNoShow: json['isNoShow'] as bool? ?? false,
         salonId: json['salonId']?.toString(),
         salonName: json['salonName']?.toString(),
+        status: json['status']?.toString() ?? 'Confirmed',
       );
 
   Map<String, dynamic> toJson() => {
@@ -67,5 +70,6 @@ class BookingModel {
         'isNoShow': isNoShow,
         'salonId': salonId,
         'salonName': salonName,
+        'status': status,
       };
 }

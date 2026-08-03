@@ -16,6 +16,7 @@ import '../salons/salons_list_page.dart';
 import '../specialists/specialist_details_page.dart';
 import '../specialists/specialists_list_page.dart';
 import '../specialists/specialist_services_page.dart';
+import '../specialists/widgets/specialist_dashboard_widget.dart';
 import 'cubit/home_page_cubit.dart';
 import 'cubit/home_page_state.dart';
 
@@ -965,6 +966,9 @@ class _HomePageContentState extends State<_HomePageContent> {
                         ],
                       ),
                     );
+                    if (_isSpecialist) {
+                      bodyWidget = const SpecialistDashboardWidget();
+                    }
                   } else if (loadedState.currentNavIndex == 1) {
                     bodyWidget = _buildBookingsTab();
                   } else if (loadedState.currentNavIndex == 2) {

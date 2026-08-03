@@ -137,14 +137,12 @@ class _SpecialistServicesPageState extends State<SpecialistServicesPage> with Si
     final titleHyController = TextEditingController(text: initialHy);
     final titleEnController = TextEditingController(text: initialEn);
     final titleRuController = TextEditingController(text: initialRu);
-    final categoryController = TextEditingController(text: existingService?['category'] ?? existingService?['categoryHy'] ?? 'Hair');
     final durationController = TextEditingController(
       text: existingService?['duration']?.toString().replaceAll(RegExp(r'\D'), '') ?? '30',
     );
     final priceController = TextEditingController(
       text: existingService?['price']?.toString().replaceAll(RegExp(r'\D'), '') ?? '3000',
     );
-    final imageUrlController = TextEditingController(text: existingService?['imageUrl'] ?? '');
 
     bool isTranslating = false;
 

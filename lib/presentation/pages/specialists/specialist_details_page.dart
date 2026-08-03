@@ -742,10 +742,10 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
         specId = '00000000-0000-0000-0000-000000000001';
       }
 
-      final hyTitle = _getLocalizedField(_selectedService, 'titleHy');
-      final serviceName = hyTitle.isNotEmpty
-          ? hyTitle
-          : (_selectedService['titleEn'] ?? _selectedService['titleHy'] ?? _selectedService['name'] ?? 'Ծառայություն').toString();
+      final locTitle = _getLocalizedField(_selectedService, 'title');
+      final serviceName = locTitle.isNotEmpty
+          ? locTitle
+          : (_selectedService['name'] ?? _selectedService['titleHy'] ?? _selectedService['titleEn'] ?? 'Ծառայություն').toString();
       
       final price = _parsePrice(_selectedService['price'] ?? _selectedService['Price']);
       final rawDur = _selectedService['durationMinutes'] ?? _selectedService['DurationMinutes'] ?? _selectedService['duration'] ?? _selectedService['Duration'];

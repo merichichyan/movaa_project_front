@@ -542,9 +542,9 @@ class _ProfilePageState extends State<ProfilePage> {
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        const Text(
-                                          'ՓՈՐՁԱՌՈՒԹՅՈՒՆ',
-                                          style: TextStyle(
+                                        Text(
+                                          _t('experienceLabel'),
+                                          style: const TextStyle(
                                             fontSize: 10,
                                             fontWeight: FontWeight.w700,
                                             color: Color(0xFF8C8CA1),
@@ -553,7 +553,7 @@ class _ProfilePageState extends State<ProfilePage> {
                                         ),
                                         const SizedBox(height: 2),
                                         Text(
-                                          '$_experienceYears տարի',
+                                          '$_experienceYears ${_t('years')}',
                                           style: const TextStyle(
                                             fontSize: 15,
                                             fontWeight: FontWeight.w700,
@@ -592,9 +592,9 @@ class _ProfilePageState extends State<ProfilePage> {
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        const Text(
-                                          'ԱՇԽԱՏԱՆՔԱՅԻՆ ԺԱՄԵՐ ԵՎ ՍՐԱՀՆԵՐ',
-                                          style: TextStyle(
+                                        Text(
+                                          _t('workingHoursAndSalons'),
+                                          style: const TextStyle(
                                             fontSize: 10,
                                             fontWeight: FontWeight.w700,
                                             color: Color(0xFF8C8CA1),

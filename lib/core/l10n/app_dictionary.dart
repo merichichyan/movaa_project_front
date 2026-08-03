@@ -385,21 +385,96 @@ class AppDictionary {
       'en': 'Discounts continue',
       'ru': 'Скидки продолжаются',
     },
+    'experienceLabel': {
+      'hy': 'ՓՈՐՁԱՌՈՒԹՅՈՒՆ',
+      'en': 'EXPERIENCE',
+      'ru': 'ОПЫТ',
+    },
+    'workingHoursAndSalons': {
+      'hy': 'ԱՇԽԱՏԱՆՔԱՅԻՆ ԺԱՄԵՐ ԵՎ ՍՐԱՀՆԵՐ',
+      'en': 'WORKING HOURS & SALONS',
+      'ru': 'ЧАСЫ РАБОТЫ И САЛОНЫ',
+    },
+    'Ոտնահարդարում': {
+      'hy': 'Ոտնահարդարում',
+      'en': 'Pedicure',
+      'ru': 'Педикюр',
+    },
+    'Մատնահարդարում': {
+      'hy': 'Մատնահարդարում',
+      'en': 'Manicure',
+      'ru': 'Маникюр',
+    },
+    'Եղունգների ամրացում': {
+      'hy': 'Եղունգների ամրացում',
+      'en': 'Nail Strengthening',
+      'ru': 'Укрепление ногтей',
+    },
+    'Վարսահարդարում': {
+      'hy': 'Վարսահարդարում',
+      'en': 'Hair Styling',
+      'ru': 'Стрижка и укладка',
+    },
+    'Դիմահարդարում': {
+      'hy': 'Դիմահարդարում',
+      'en': 'Makeup',
+      'ru': 'Макияж',
+    },
+    'Մազերի կտրվածք': {
+      'hy': 'Մազերի կտրվածք',
+      'en': 'Haircut',
+      'ru': 'Стрижка',
+    },
+    'Մազերի ներկում': {
+      'hy': 'Մազերի ներկում',
+      'en': 'Hair Coloring',
+      'ru': 'Окрашивание волос',
+    },
+    'Մազերի խնամք': {
+      'hy': 'Մազերի խնամք',
+      'en': 'Hair Care',
+      'ru': 'Уход за волосами',
+    },
+    'Դեմքի մաքրում': {
+      'hy': 'Դեմքի մաքրում',
+      'en': 'Facial Cleaning',
+      'ru': 'Чистка лица',
+    },
+    'Մասաժ': {
+      'hy': 'Մասաժ',
+      'en': 'Massage',
+      'ru': 'Массаж',
+    },
+    'Էպիլյացիա': {
+      'hy': 'Էպիլյացիա',
+      'en': 'Depilation',
+      'ru': 'Эпиляция',
+    },
+    'Հոնքերի ձևավորում': {
+      'hy': 'Հոնքերի ձևավորում',
+      'en': 'Eyebrow Shaping',
+      'ru': 'Оформление бровей',
+    },
+    'Թարթիչների լամինացում': {
+      'hy': 'Թարթիչների լամինացում',
+      'en': 'Lash Lamination',
+      'ru': 'Ламинирование ресниц',
+    },
   };
 
   static String translate(String key, String langCode) {
     if (key.trim().isEmpty) return key;
-    final trimmedKey = key.trim();
+    final trimmedKey = key.trim().toLowerCase();
 
-    if (translations.containsKey(trimmedKey)) {
-      final langMap = translations[trimmedKey]!;
-      return langMap[langCode] ?? langMap['hy'] ?? key;
-    }
+    for (final entry in translations.entries) {
+      final k = entry.key.toLowerCase();
+      final map = entry.value;
+      final hy = (map['hy'] ?? '').toLowerCase();
+      final en = (map['en'] ?? '').toLowerCase();
+      final ru = (map['ru'] ?? '').toLowerCase();
 
-    for (final k in translations.keys) {
-      if (k.toLowerCase() == trimmedKey.toLowerCase()) {
-        final langMap = translations[k]!;
-        return langMap[langCode] ?? langMap['hy'] ?? key;
+      if (k == trimmedKey || hy == trimmedKey || en == trimmedKey || ru == trimmedKey) {
+        return map[langCode] ?? map['hy'] ?? key;
       }
     }
 
