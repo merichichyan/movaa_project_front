@@ -9,6 +9,8 @@ class BookingModel {
   final String timeSlot;
   final String userId;
   final String userEmail;
+  final String userName;
+  final String userPhone;
   final DateTime createdAt;
   final bool isNoShow;
   final String? salonId;
@@ -26,6 +28,8 @@ class BookingModel {
     required this.timeSlot,
     required this.userId,
     required this.userEmail,
+    this.userName = '',
+    this.userPhone = '',
     required this.createdAt,
     required this.isNoShow,
     this.salonId,
@@ -46,6 +50,8 @@ class BookingModel {
         timeSlot: json['timeSlot']?.toString() ?? '',
         userId: json['userId']?.toString() ?? '',
         userEmail: json['userEmail']?.toString() ?? '',
+        userName: json['userName']?.toString() ?? '',
+        userPhone: json['userPhone']?.toString() ?? '',
         createdAt: json['createdAt'] != null 
             ? DateTime.parse(json['createdAt'] as String).toLocal() 
             : DateTime.now(),
@@ -66,6 +72,8 @@ class BookingModel {
         'timeSlot': timeSlot,
         'userId': userId,
         'userEmail': userEmail,
+        'userName': userName,
+        'userPhone': userPhone,
         'createdAt': createdAt.toIso8601String(),
         'isNoShow': isNoShow,
         'salonId': salonId,

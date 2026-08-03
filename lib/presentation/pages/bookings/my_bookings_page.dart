@@ -19,12 +19,9 @@ class MyBookingsPage extends StatefulWidget {
 class _MyBookingsPageState extends State<MyBookingsPage> {
   bool _isLoading = true;
   List<BookingModel> _bookings = [];
-  String _searchQuery = '';
   int _selectedTab = 0; // 0: All, 1: Today, 2: Upcoming, 3: Completed, 4: Cancelled
   String _sortBy = 'date_asc'; // 'date_asc', 'date_desc', 'price_desc'
   bool _isSpecialist = false;
-
-  final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
@@ -36,7 +33,6 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
   @override
   void dispose() {
     LanguageController.instance.removeListener(_onLanguageChanged);
-    _searchController.dispose();
     super.dispose();
   }
 
@@ -207,26 +203,7 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
       result = result.where((b) => _isCancelled(b)).toList();
     }
 
-    // 3. Search Query Filter (Searches client name, email, service, salon, time)
-    if (_searchQuery.trim().isNotEmpty) {
-      final q = _searchQuery.trim().toLowerCase();
-      result = result.where((b) {
-        final serviceTranslated = AppDictionary.translate(b.serviceName, LanguageController.instance.currentLanguageCode).toLowerCase();
-        final serviceRaw = b.serviceName.toLowerCase();
-        final spec = b.specialistName.toLowerCase();
-        final salon = (b.salonName ?? '').toLowerCase();
-        final slot = b.timeSlot.toLowerCase();
-        final email = b.userEmail.toLowerCase();
-        return serviceRaw.contains(q) ||
-            serviceTranslated.contains(q) ||
-            spec.contains(q) ||
-            salon.contains(q) ||
-            slot.contains(q) ||
-            email.contains(q);
-      }).toList();
-    }
-
-    // 4. Sorting
+    // 3. Sorting
     if (_sortBy == 'date_asc') {
       result.sort((a, b) => a.bookingDate.compareTo(b.bookingDate));
     } else if (_sortBy == 'date_desc') {
@@ -302,7 +279,6 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
 
   // ── EMPTY STATE ──
   Widget _buildEmptyState() {
-    final bool isSearching = _searchQuery.trim().isNotEmpty;
     final tabLabels = [
       _tr('Բոլորը', 'All', 'Все'),
       _tr('Այսօր', 'Today', 'Сегодня'),
@@ -312,27 +288,19 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
     ];
     final String tabLabel = tabLabels[_selectedTab];
 
-    final String title = isSearching
-        ? _tr('Արդյունք չի գտնվել', 'No results found', 'Результатов не найдено')
-        : _tr('Ամրագրումներ չկան', 'No bookings', 'Нет записей');
+    final String title = _tr('Ամրագրումներ չկան', 'No bookings', 'Нет записей');
 
-    final String subtitle = isSearching
+    final String subtitle = _selectedTab == 0
         ? _tr(
-            '«$_searchQuery» հարցմանը համապատասխան ամրագրումներ չեն գտնվել։',
-            'No bookings match "$_searchQuery".',
-            'Записей по запросу «$_searchQuery» не найдено.',
+            'Դուք դեռ ամրագրումներ չունեք։',
+            'You don\'t have any bookings yet.',
+            'У вас ещё нет записей.',
           )
-        : _selectedTab == 0
-            ? _tr(
-                'Դուք դեռ ամրագրումներ չունեք։',
-                'You don\'t have any bookings yet.',
-                'У вас ещё нет записей.',
-              )
-            : _tr(
-                '«$tabLabel» բաժնում ամրագրումներ չկան։',
-                'No "$tabLabel" bookings found.',
-                'Нет записей в категории «$tabLabel».',
-              );
+        : _tr(
+            '«$tabLabel» բաժնում ամրագրումներ չկան։',
+            'No "$tabLabel" bookings found.',
+            'Нет записей в категории «$tabLabel».',
+          );
 
     return ListView(
       // Wrap in ListView so RefreshIndicator can pull-to-refresh even when empty
@@ -516,51 +484,6 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 14),
-
-          // ── EXACT SEARCH DESIGN FROM USER SCREENSHOT ──
-          Container(
-            height: 46,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(25),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.08),
-                  blurRadius: 8,
-                  offset: const Offset(0, 3),
-                ),
-              ],
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.search_rounded, color: Color(0xFF9CA3AF), size: 20),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextField(
-                    controller: _searchController,
-                    onChanged: (val) => setState(() => _searchQuery = val),
-                    style: const TextStyle(fontSize: 13, color: Color(0xFF1F2937)),
-                    decoration: InputDecoration(
-                      hintText: _tr('Որոնել ըստ անուն ազգանվան...', 'Search by name...', 'Поиск по имени...'),
-                      hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF9CA3AF), fontWeight: FontWeight.w400),
-                      border: InputBorder.none,
-                      isDense: true,
-                    ),
-                  ),
-                ),
-                if (_searchQuery.isNotEmpty)
-                  GestureDetector(
-                    onTap: () {
-                      _searchController.clear();
-                      setState(() => _searchQuery = '');
-                    },
-                    child: const Icon(Icons.close_rounded, color: Color(0xFF9CA3AF), size: 18),
-                  ),
-              ],
-            ),
           ),
         ],
       ),
@@ -805,13 +728,28 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
 
     final serviceDisplayName = AppDictionary.translate(b.serviceName, LanguageController.instance.currentLanguageCode);
 
-    final emailStr = b.userEmail;
+    String clientName = b.userName.trim();
+    if (clientName.isEmpty) {
+      clientName = _tr('Հաճախորդ', 'Client', 'Клиент');
+    }
+
+    String clientPhone = b.userPhone.trim();
+    if (clientPhone.isEmpty) {
+      final emailStr = b.userEmail;
+      if (emailStr.contains('@')) {
+        final prefix = emailStr.split('@').first;
+        if (RegExp(r'^\d+$').hasMatch(prefix)) {
+          clientPhone = '+$prefix';
+        }
+      }
+    }
+
     final specStr = b.specialistName;
     final avatarLetter = _isSpecialist 
-        ? (emailStr.isNotEmpty ? emailStr.substring(0, 1).toUpperCase() : 'C')
+        ? clientName.substring(0, 1).toUpperCase()
         : (specStr.isNotEmpty ? specStr.substring(0, 1).toUpperCase() : 'S');
     final displayRoleName = _isSpecialist
-        ? (emailStr.isNotEmpty ? emailStr : _tr('Հաճախորդ', 'Client', 'Клиент'))
+        ? clientName
         : (specStr.isNotEmpty ? specStr : 'Specialist');
 
     return Container(
@@ -870,6 +808,23 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
+                      if (_isSpecialist && clientPhone.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Row(
+                          children: [
+                            const Icon(Icons.phone_outlined, size: 13, color: Color(0xFF4B5563)),
+                            const SizedBox(width: 4),
+                            Text(
+                              clientPhone,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFF4B5563),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                       const SizedBox(height: 2),
                       Row(
                         children: [
@@ -1010,20 +965,27 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
             if (!isCancelled && (isToday || isUpcoming)) ...[
               const SizedBox(height: 12),
               Row(
-                mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  OutlinedButton.icon(
-                    onPressed: () => _confirmCancelBooking(b.id),
-                    icon: const Icon(Icons.cancel_outlined, size: 16, color: Color(0xFFEF4444)),
-                    label: Text(
-                      _tr('Չեղարկել', 'Cancel', 'Отменить'),
-                      style: const TextStyle(color: Color(0xFFEF4444), fontSize: 12, fontWeight: FontWeight.bold),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: Size.zero,
-                      side: const BorderSide(color: Color(0xFFFCA5A5)),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  Expanded(
+                    child: SizedBox(
+                      height: 50,
+                      child: TextButton(
+                        onPressed: () => _confirmCancelBooking(b.id),
+                        style: TextButton.styleFrom(
+                          backgroundColor: const Color(0xFFF2F3F8),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
+                        child: Text(
+                          _tr('Չեղարկել', 'Cancel', 'Отменить'),
+                          style: const TextStyle(
+                            color: Color(0xFF505068),
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ],
@@ -1038,63 +1000,160 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
 
   // ── 5. CANCEL BOOKING DIALOG ──
   void _confirmCancelBooking(String bookingId) {
-    showDialog(
+    showModalBottomSheet(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text(
-          _tr('Չեղարկել ամրագրումը', 'Cancel Booking', 'Отменить запись'),
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-        ),
-        content: Text(
-          _tr(
-            'Վստա՞հ եք, որ ցանկանում եք չեղարկել այս ամրագրումը։',
-            'Are you sure you want to cancel this booking?',
-            'Вы уверены, что хотите отменить эту запись?',
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        child: Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(32),
           ),
-          style: const TextStyle(fontSize: 13, color: Color(0xFF4B5563)),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(_tr('Ոչ', 'No', 'Нет'), style: const TextStyle(color: Color(0xFF6B7280))),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              Navigator.pop(ctx);
-              try {
-                await sl<BookingRemoteDataSource>().cancelBooking(bookingId);
-                _loadBookingsData();
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(_tr('Ամրագրումը չեղարկվեց', 'Booking cancelled', 'Запись отменена')),
-                      backgroundColor: const Color(0xFF10B981),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Top Drag Handle Indicator
+              Container(
+                width: 42,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE0E0EC),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(height: 24),
+
+              // Red Icon Badge
+              Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFEAEA),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: const Color(0xFFFFD6D6), width: 1.5),
+                ),
+                child: const Icon(
+                  Icons.event_busy_rounded,
+                  color: Color(0xFFFF4D4D),
+                  size: 30,
+                ),
+              ),
+              const SizedBox(height: 18),
+
+              // Title
+              Text(
+                _tr('Չեղարկե՞լ ամրագրումը', 'Cancel Booking?', 'Отменить запись?'),
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF111827), // AppColors.textPrimary
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+
+              // Subtitle
+              Text(
+                _tr(
+                  'Վստա՞հ եք, որ ցանկանում եք չեղարկել այս ամրագրումը։ Այս գործողությունը անդառնալի է:',
+                  'Are you sure you want to cancel this booking? This action cannot be undone.',
+                  'Вы уверены, что хотите отменить эту запись? Это действие необратимо.',
+                ),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 14,
+                  color: Color(0xFF7A7A90),
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 28),
+
+              // Action Buttons Row
+              Row(
+                children: [
+                  // Keep button
+                  Expanded(
+                    child: SizedBox(
+                      height: 52,
+                      child: TextButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        style: TextButton.styleFrom(
+                          backgroundColor: const Color(0xFFF2F3F8),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
+                        child: Text(
+                          _tr('Ոչ, պահել', 'No, Keep', 'Нет, оставить'),
+                          style: const TextStyle(
+                            color: Color(0xFF505068),
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                          ),
+                        ),
+                      ),
                     ),
-                  );
-                }
-              } catch (e) {
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(_tr('Չեղարկումը ձախողվեց: $e', 'Cancellation failed: $e', 'Ошибка отмены: $e')),
-                      backgroundColor: Colors.red,
+                  ),
+                  const SizedBox(width: 12),
+
+                  // Cancel Confirm Button
+                  Expanded(
+                    child: SizedBox(
+                      height: 52,
+                      child: ElevatedButton(
+                        onPressed: () async {
+                          Navigator.pop(ctx);
+                          try {
+                            await sl<BookingRemoteDataSource>().cancelBooking(bookingId);
+                            _loadBookingsData();
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(_tr('Ամրագրումը հաջողությամբ չեղարկվեց', 'Booking cancelled successfully', 'Запись успешно отменена')),
+                                  backgroundColor: const Color(0xFF10B981),
+                                ),
+                              );
+                            }
+                          } catch (e) {
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(_tr('Չեղարկումը ձախողվեց: $e', 'Cancellation failed: $e', 'Ошибка отмены: $e')),
+                                  backgroundColor: const Color(0xFFFF4D4D),
+                                ),
+                              );
+                            }
+                          }
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFFFF4D4D),
+                          elevation: 0,
+                          shadowColor: const Color(0xFFFF4D4D).withOpacity(0.3),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
+                        child: Text(
+                          _tr('Չեղարկել', 'Cancel', 'Отменить'),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                          ),
+                        ),
+                      ),
                     ),
-                  );
-                }
-              }
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFEF4444),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            child: Text(
-              _tr('Այո, չեղարկել', 'Yes, Cancel', 'Да, отменить'),
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-            ),
+                  ),
+                ],
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 }
+
