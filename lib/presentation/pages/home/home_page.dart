@@ -1,8 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:movaa_project_front/features/home/data/datasources/booking_remote_datasource.dart';
-import 'package:movaa_project_front/features/home/data/models/booking_model.dart';
 import '../../../core/di/injection_container.dart';
 import '../../../core/l10n/app_dictionary.dart';
 import '../../../core/l10n/language_controller.dart';
@@ -10,6 +8,7 @@ import '../../../core/l10n/language_model.dart';
 import '../../../core/services/auth_token_service.dart';
 import '../../../core/services/favorites_service.dart';
 import '../../../core/theme/app_colors.dart';
+import '../bookings/my_bookings_page.dart';
 import '../profile/profile_page.dart';
 import '../salons/salon_details_page.dart';
 import '../salons/salons_list_page.dart';
@@ -40,8 +39,6 @@ class _HomePageContent extends StatefulWidget {
 }
 
 class _HomePageContentState extends State<_HomePageContent> {
-  List<BookingModel> _userBookings = [];
-  bool _isLoadingUserBookings = false;
   bool _isSpecialist = false;
 
   @override
@@ -51,33 +48,6 @@ class _HomePageContentState extends State<_HomePageContent> {
     _loadUserData();
   }
 
-  Future<void> _loadUserBookings() async {
-    final userData = await AuthTokenService.getUserData();
-    final userId = userData?['id']?.toString() ?? userData?['userId']?.toString() ?? '';
-    if (userId.isEmpty) {
-      setState(() {
-        _userBookings = [];
-        _isLoadingUserBookings = false;
-      });
-      return;
-    }
-
-    setState(() => _isLoadingUserBookings = true);
-    try {
-      final bookings = await sl<BookingRemoteDataSource>().getUserBookings();
-      if (mounted) {
-        setState(() {
-          _userBookings = bookings;
-          _isLoadingUserBookings = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _isLoadingUserBookings = false);
-      }
-      debugPrint('Failed to load user bookings: $e');
-    }
-  }
 
   void _loadUserData() async {
     await FavoritesService.instance.loadUserFavorites();
@@ -970,7 +940,7 @@ class _HomePageContentState extends State<_HomePageContent> {
                       bodyWidget = const SpecialistDashboardWidget();
                     }
                   } else if (loadedState.currentNavIndex == 1) {
-                    bodyWidget = _buildBookingsTab();
+                    bodyWidget = const MyBookingsPage();
                   } else if (loadedState.currentNavIndex == 2) {
                     bodyWidget = _buildFavoritesTab(salons, specialists, remoteCategories);
                   } else if (loadedState.currentNavIndex == 3) {
@@ -990,24 +960,22 @@ class _HomePageContentState extends State<_HomePageContent> {
                   ? () {
                       final items = [
                         BottomNavigationBarItem(icon: const Icon(Icons.home_rounded), label: _t('navHome')),
-                        if (!_isSpecialist) ...[
-                          BottomNavigationBarItem(icon: const Icon(Icons.calendar_today_rounded), label: _t('navBookings')),
-                          BottomNavigationBarItem(icon: const Icon(Icons.favorite_border_rounded), label: _t('favorites')),
-                        ] else ...[
-                          BottomNavigationBarItem(
-                            icon: const Icon(Icons.design_services_rounded),
-                            label: _t('tabServices'),
-                          ),
-                        ],
+                        BottomNavigationBarItem(icon: const Icon(Icons.calendar_today_rounded), label: _t('navBookings')),
+                        if (!_isSpecialist)
+                          BottomNavigationBarItem(icon: const Icon(Icons.favorite_border_rounded), label: _t('favorites'))
+                        else
+                          BottomNavigationBarItem(icon: const Icon(Icons.design_services_rounded), label: _t('tabServices')),
                         BottomNavigationBarItem(icon: const Icon(Icons.person_outline_rounded), label: _t('navProfile')),
                       ];
 
                       int displayIndex = loadedState.currentNavIndex;
                       if (_isSpecialist) {
-                        if (displayIndex == 4) {
+                        if (displayIndex == 1) {
                           displayIndex = 1;
-                        } else if (displayIndex == 3) {
+                        } else if (displayIndex == 4) {
                           displayIndex = 2;
+                        } else if (displayIndex == 3) {
+                          displayIndex = 3;
                         } else {
                           displayIndex = 0;
                         }
@@ -1021,15 +989,14 @@ class _HomePageContentState extends State<_HomePageContent> {
                           int targetIndex = index;
                           if (_isSpecialist) {
                             if (index == 1) {
-                              targetIndex = 4;
+                              targetIndex = 1;
                             } else if (index == 2) {
+                              targetIndex = 4;
+                            } else if (index == 3) {
                               targetIndex = 3;
                             } else {
                               targetIndex = 0;
                             }
-                          }
-                          if (targetIndex == 1 && _userBookings.isEmpty && !_isLoadingUserBookings) {
-                            _loadUserBookings();
                           }
                           context.read<HomePageCubit>().changeNavIndex(targetIndex);
                         },
@@ -1133,18 +1100,6 @@ class _HomePageContentState extends State<_HomePageContent> {
     );
   }
 
-  String _formatBookingDate(DateTime date) {
-    final lang = _currentLang;
-    if (lang == 'hy') {
-      const hyMonths = ['Հնվ', 'Փտր', 'Մրտ', 'Ապր', 'Մյս', 'Հնս', 'Հլս', 'Օգս', 'Սպտ', 'Հոկ', 'Նոյ', 'Դեկ'];
-      return '${hyMonths[date.month - 1]} ${date.day}, ${date.year}';
-    } else if (lang == 'ru') {
-      const ruMonths = ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек'];
-      return '${date.day} ${ruMonths[date.month - 1]}, ${date.year}';
-    }
-    const enMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return '${enMonths[date.month - 1]} ${date.day}, ${date.year}';
-  }
 
   Widget _buildSpecialistListItem(Map<String, dynamic> sp) {
     String name = _getLocalizedField(sp, 'name');
@@ -1277,300 +1232,8 @@ class _HomePageContentState extends State<_HomePageContent> {
     );
   }
 
-  Widget _buildBookingCard(BookingModel booking) {
-    final formattedDate = _formatBookingDate(booking.bookingDate);
 
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFFF0EFF5)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  booking.specialistName,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 16,
-                    color: AppColors.textPrimary,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                decoration: BoxDecoration(
-                  color: booking.isNoShow ? Colors.grey[200] : const Color(0xFFFDE8EF),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Text(
-                  booking.isNoShow ? 'Չներկայացած' : 'Հաստատված',
-                  style: TextStyle(
-                    color: booking.isNoShow ? Colors.grey[700] : const Color(0xFFD81B60),
-                    fontWeight: FontWeight.bold,
-                    fontSize: 12,
-                  ),
-                ),
-              ),
-            ],
-          ),
 
-          const SizedBox(height: 6),
-
-          Text(
-            booking.serviceName,
-            style: TextStyle(
-              color: Colors.grey[600],
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Builder(
-            builder: (context) {
-              final hasSalon = booking.salonName != null &&
-                  booking.salonName!.trim().isNotEmpty &&
-                  booking.salonName!.trim().toLowerCase() != 'null';
-              final badgeText = hasSalon ? booking.salonName!.trim() : _t('independentBooking');
-              final badgeIcon = hasSalon ? Icons.storefront_outlined : Icons.person_outline_rounded;
-              return Align(
-                alignment: Alignment.centerLeft,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF5F5F7),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFEBEBEF)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(badgeIcon, size: 12, color: Colors.grey[600]),
-                      const SizedBox(width: 4),
-                      Flexible(
-                        child: Text(
-                          badgeText,
-                          style: TextStyle(color: Colors.grey[700], fontSize: 11, fontWeight: FontWeight.w500),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 14),
-            child: Divider(color: Color(0xFFF0EFF5), height: 1),
-          ),
-
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(Icons.calendar_today_outlined, size: 15, color: Colors.grey[600]),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            formattedDate,
-                            style: TextStyle(color: Colors.grey[700], fontSize: 13, fontWeight: FontWeight.w500),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Icon(Icons.access_time_rounded, size: 15, color: Colors.grey[600]),
-                        const SizedBox(width: 6),
-                        Text(
-                          booking.timeSlot,
-                          style: TextStyle(color: Colors.grey[700], fontSize: 13, fontWeight: FontWeight.w500),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Icon(Icons.timer_outlined, size: 15, color: Colors.grey[600]),
-                        const SizedBox(width: 6),
-                        Text(
-                          '${booking.durationMinutes} րոպե',
-                          style: TextStyle(color: Colors.grey[700], fontSize: 13, fontWeight: FontWeight.w500),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                '\$${booking.price.toInt()}',
-                style: const TextStyle(
-                  color: Color(0xFFD81B60),
-                  fontWeight: FontWeight.w900,
-                  fontSize: 18,
-                ),
-              ),
-            ],
-          ),
-
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 14),
-            child: Divider(color: Color(0xFFF0EFF5), height: 1),
-          ),
-
-          GestureDetector(
-            onTap: () => _confirmCancelBooking(booking.id),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: const [
-                Icon(Icons.cancel_outlined, color: Colors.red, size: 18),
-                SizedBox(width: 6),
-                Text(
-                  'Չեղարկել ամրագրումը',
-                  style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold, fontSize: 13),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _confirmCancelBooking(String bookingId) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Չեղարկել ամրագրումը', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-        content: const Text('Վստա՞հ եք, որ ցանկանում եք չեղարկել այս ամրագրումը։'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Ոչ', style: TextStyle(color: Colors.grey)),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              Navigator.pop(ctx);
-              try {
-                await sl<BookingRemoteDataSource>().cancelBooking(bookingId);
-                _loadUserBookings();
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Ամրագրումը չեղարկվեց')),
-                  );
-                }
-              } catch (e) {
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Չեղարկումը ձախողվեց: $e')),
-                  );
-                }
-              }
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            child: const Text('Այո, չեղարկել', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBookingsTab() {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const SizedBox(width: 36),
-              Text(
-                _t('navBookings'),
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
-              ),
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0xFFF0EFF5)),
-                  boxShadow: [
-                    BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 6, offset: const Offset(0, 2)),
-                  ],
-                ),
-                child: const Center(
-                  child: Text('🇦🇲', style: TextStyle(fontSize: 18)),
-                ),
-              ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: _isLoadingUserBookings
-              ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
-              : _userBookings.isEmpty
-                  ? RefreshIndicator(
-                      onRefresh: _loadUserBookings,
-                      color: AppColors.primary,
-                      child: SingleChildScrollView(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.symmetric(vertical: 80.0),
-                        child: Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(Icons.calendar_today_rounded, size: 64, color: Colors.grey),
-                              const SizedBox(height: 12),
-                              Text(
-                                _t('noBookings'),
-                                style: const TextStyle(color: Colors.grey, fontSize: 15, fontWeight: FontWeight.w500),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    )
-                  : RefreshIndicator(
-                      onRefresh: _loadUserBookings,
-                      color: AppColors.primary,
-                      child: ListView.separated(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 80),
-                        itemCount: _userBookings.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 16),
-                        itemBuilder: (ctx, i) => _buildBookingCard(_userBookings[i]),
-                      ),
-                    ),
-        ),
-      ],
-    );
-  }
 
   Widget _buildEmptyState(String message, IconData icon) {
     return Center(

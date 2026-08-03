@@ -1,5 +1,5 @@
 {
-   "checksum": "ae2ab1de48e2b11fb6fc04a91fd0b815",
+   "checksum": "2aa34f4d172d3f2e87bcd077e4d63e49",
    "roots": {
       "bookmark_bar": {
          "children": [ {
@@ -8,41 +8,31 @@
             "guid": "a0ea90f5-6ffe-41f5-81e3-cd469a25ad3c",
             "id": "7",
             "name": "Slack | rush | 42 Yerevan - Piscine",
-            "show_icon": false,
-            "source": "sync",
             "type": "url",
-            "url": "https://app.slack.com/client/T01FE5C6X7V/C01G3Q204AU",
-            "visit_count": 0
+            "url": "https://app.slack.com/client/T01FE5C6X7V/C01G3Q204AU"
          }, {
             "date_added": "13260637741654112",
             "date_last_used": "0",
             "guid": "7fc68589-43a0-4643-ab07-dc257df8f0ce",
             "id": "8",
             "name": "Slack | general | DS course",
-            "show_icon": false,
-            "source": "sync",
             "type": "url",
-            "url": "https://app.slack.com/client/T01S70PSBMF/C01RUJ90799",
-            "visit_count": 0
+            "url": "https://app.slack.com/client/T01S70PSBMF/C01RUJ90799"
          }, {
             "date_added": "13265220199280103",
             "date_last_used": "0",
             "guid": "399fc226-c8ed-4f61-b9ba-3956c679cb03",
             "id": "9",
             "name": "Այս 14 տրամաբանական խնդիրները որոշ ընկերություններն առաջարկում են լուծել իրենց մոտ աշխատել ցանկացողներին. իսկ դուք կարո՞ղ եք - BlogNews.am",
-            "show_icon": false,
-            "source": "sync",
             "type": "url",
-            "url": "https://blognews.am/arm/news/315450/",
-            "visit_count": 0
+            "url": "https://blognews.am/arm/news/315450/"
          } ],
          "date_added": "13430221277663345",
          "date_last_used": "0",
          "date_modified": "13265220199280103",
          "guid": "0bc5d13f-2cba-5d74-951f-3f233fe6c908",
          "id": "1",
-         "name": "Favourites bar",
-         "source": "unknown",
+         "name": "Bookmarks bar",
          "type": "folder"
       },
       "other": {
@@ -52,8 +42,7 @@
          "date_modified": "0",
          "guid": "82b081ec-3dd3-529c-8475-ab6c344590dd",
          "id": "2",
-         "name": "Other favourites",
-         "source": "unknown",
+         "name": "Other bookmarks",
          "type": "folder"
       },
       "synced": {
@@ -63,22 +52,9 @@
          "date_modified": "0",
          "guid": "4cf2e351-0e85-532b-bb37-df045d8f8d0f",
          "id": "3",
-         "name": "Mobile favourites",
-         "source": "unknown",
-         "type": "folder"
-      },
-      "workspaces_v2": {
-         "children": [  ],
-         "date_added": "13430221277663345",
-         "date_last_used": "0",
-         "date_modified": "0",
-         "guid": "75aa6670-344f-549d-b742-660f029506ab",
-         "id": "5",
-         "name": "Workspaces",
-         "source": "unknown",
+         "name": "Mobile bookmarks",
          "type": "folder"
       }
    },
-   "sync_metadata": "CkEKHgiIgQISCNnz2MafAQAAKg4QABgBIAAoBTAAOABAABIAKhhOVWxHMFNFZnhVTk1CZ1lTUWswSHlBPT1IA6AGDBKOAQgFEokBChx3UkJyWkwrNlBBOWF2S2dqTlA3SlhETGNmdnM9EiQxNjVkNDc3OC1kODBiLTUyNGItYTA4Ni1kMGU5MmUxODE2NjAYACAAKAAwsYnj2pozOO6K49qaM0DuiuPamjNKHG5teDY1c1FEdnhJOFRnRWV2K0ErbnR0b1NuND1aAGUAAAAAwj4CYAASjgEIAxKJAQocbmpnRHU4OGVDcnZYcDg2cEQ3ZkhHY3FGcDg4PRIkZGM1YjBhNjMtYmJlNi01ZGFlLTk2ODUtZDMzNzQ3OGM0YjYzGAAgACgAMNfYqb6bLziNjOvU9C9AjYzr1PQvShx5ek5CMDFjbjU0QTdjUlUwdVQrL1BnbVR0VW89WgBlAAAAAMI+AmAAEqwBCAcSpwEKHFhhY3VTbUswbG4zYUNERzREaTZWZzR1L3hEYz0SJGEwZWE5MGY1LTZmZmUtNDFmNS04MWUzLWNkNDY5YTI1YWQzYxgAIAAoADCgsJm41C8464zr1PQvQOuM69T0L0ocN3F6R0wrZlJiM1JndkIyYzlGUTQ2L1FINEJnPVoeIhxNazNnWFZySXduNWxvNE9aL2NjaU5wUjJQdWc9Ze66uTfCPgJgBRKOAQgBEokBChx5eEovNmZ2a2VjcjdrcDVFUXpCNHRXTHBkYkU9EiQxYjViZDYzZC1jNzU5LTVlMTYtOWJjZS0yYWZhOWQ2Njk2MWEYACAAKAAw19ipvpsvOL+L69T0L0C/i+vU9C9KHGFSQ1dMZ2hGOWI1SW5xS0lEdnVKL2p2UWtGYz1aAGUAAAAAwj4CYAASrQEICRKoAQoccFJaNXJyZExNL2VUSlF2RjhySkdLQml6TmFBPRIkMzk5ZmMyMjYtYzhlZC00ZjYxLWI5YmEtMzk1NmM2NzljYjAzGAAgACgAMKCwmbjULzi8jOvU9C9AvIzr1PQvShxCQ1JxTWtkQVV0anF2MjV4TmxKeCtsRHNNOE09Wh8iHdNMRkxVR0IrTUxlRmJ4SjFLcFBzczRmTHRVQms9ZZtoUerCPgJgBRKtAQgIEqgBChxtbys2S0s2QUEvTVZ3ejB4UElEcmx6ZWttaUk9EiQ3ZmM2ODU4OS00M2EwLTQ2NDMtYWIwNy1kYzI1N2RmOGYwY2UYACAAKAAwoLCZuNQvONuM69T0L0DbjOvU9C9KHGpCRjU5TTdweDBKQ3lwTVd6QW41RktzdmM4WT1aHyIdpkk0NHVXWGlMYnhrK1g1eHI1dkxDczF3WGl0az1lq39F7sI+AmAFEo4BCAISiQEKHFljU1RvbnZFU1B3cUNzNEwyY3JWaHY2OEw5OD0SJGE4OGM4NjJmLTg0M2ItNTcxNy05NzA0LTMwNWZkY2EwODNjMhgAIAAoADDX2Km+my847ovr1PQvQO6L69T0L0ocb1BWa2h3QlJiVjY1S0NXUjIrSU9OSFdvT3U4PVoAZQAAAADCPgJgADAAOAA=",
    "version": 1
 }
