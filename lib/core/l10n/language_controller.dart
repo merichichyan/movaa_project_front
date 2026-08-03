@@ -10,6 +10,7 @@ class LanguageController extends ValueNotifier<Locale> {
   static final LanguageController instance = LanguageController._();
 
   LanguageModel get currentLanguage => LanguageModel.fromCode(value.languageCode);
+  String get currentLanguageCode => value.languageCode;
 
   Future<void> init() async {
     try {

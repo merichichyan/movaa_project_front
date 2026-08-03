@@ -15,6 +15,7 @@ import '../salons/salon_details_page.dart';
 import '../salons/salons_list_page.dart';
 import '../specialists/specialist_details_page.dart';
 import '../specialists/specialists_list_page.dart';
+import '../specialists/specialist_services_page.dart';
 import 'cubit/home_page_cubit.dart';
 import 'cubit/home_page_state.dart';
 
@@ -970,6 +971,8 @@ class _HomePageContentState extends State<_HomePageContent> {
                     bodyWidget = _buildFavoritesTab(salons, specialists, remoteCategories);
                   } else if (loadedState.currentNavIndex == 3) {
                     bodyWidget = const ProfilePage();
+                  } else if (loadedState.currentNavIndex == 4) {
+                    bodyWidget = const SpecialistServicesPage();
                   } else {
                     bodyWidget = const SizedBox();
                   }
@@ -986,14 +989,21 @@ class _HomePageContentState extends State<_HomePageContent> {
                         if (!_isSpecialist) ...[
                           BottomNavigationBarItem(icon: const Icon(Icons.calendar_today_rounded), label: _t('navBookings')),
                           BottomNavigationBarItem(icon: const Icon(Icons.favorite_border_rounded), label: _t('favorites')),
+                        ] else ...[
+                          BottomNavigationBarItem(
+                            icon: const Icon(Icons.design_services_rounded),
+                            label: _t('tabServices'),
+                          ),
                         ],
                         BottomNavigationBarItem(icon: const Icon(Icons.person_outline_rounded), label: _t('navProfile')),
                       ];
 
                       int displayIndex = loadedState.currentNavIndex;
                       if (_isSpecialist) {
-                        if (displayIndex == 3) {
+                        if (displayIndex == 4) {
                           displayIndex = 1;
+                        } else if (displayIndex == 3) {
+                          displayIndex = 2;
                         } else {
                           displayIndex = 0;
                         }
@@ -1006,7 +1016,13 @@ class _HomePageContentState extends State<_HomePageContent> {
                         onTap: (index) {
                           int targetIndex = index;
                           if (_isSpecialist) {
-                            targetIndex = index == 1 ? 3 : 0;
+                            if (index == 1) {
+                              targetIndex = 4;
+                            } else if (index == 2) {
+                              targetIndex = 3;
+                            } else {
+                              targetIndex = 0;
+                            }
                           }
                           if (targetIndex == 1 && _userBookings.isEmpty && !_isLoadingUserBookings) {
                             _loadUserBookings();

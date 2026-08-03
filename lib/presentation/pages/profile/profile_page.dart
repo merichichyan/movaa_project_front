@@ -66,7 +66,6 @@ class _ProfilePageState extends State<ProfilePage> {
         int expYears = 0;
         String? bio;
         String? workingHours;
-        String? salonName;
 
         if (isSpec) {
           try {
@@ -90,7 +89,6 @@ class _ProfilePageState extends State<ProfilePage> {
               expYears = match.experienceYears;
               bio = match.bio;
               workingHours = match.workingHours;
-              salonName = match.salonName;
             }
           } catch (_) {}
         }
