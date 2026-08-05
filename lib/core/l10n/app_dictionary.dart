@@ -30,6 +30,26 @@ class AppDictionary {
       'en': 'Independent',
       'ru': 'Частный',
     },
+    'myOffers': {
+      'hy': 'Իմ զեղչերը և առաջարկները',
+      'en': 'My Discounts & Offers',
+      'ru': 'Мои скидки и акции',
+    },
+    'addOffer': {
+      'hy': 'Ավելացնել Զեղչ',
+      'en': 'Add Discount',
+      'ru': 'Добавить скидку',
+    },
+    'editOffer': {
+      'hy': 'Խմբագրել Զեղչը',
+      'en': 'Edit Discount',
+      'ru': 'Редактировать скидку',
+    },
+    'deleteOfferConfirm': {
+      'hy': 'Վստա՞հ եք, որ ցանկանում եք ջնջել այս զեղչը:',
+      'en': 'Are you sure you want to delete this offer?',
+      'ru': 'Вы уверены, что хотите удалить эту скидку?',
+    },
     'hello': {
       'hy': 'Ողջույն',
       'en': 'Hello',
@@ -311,9 +331,9 @@ class AppDictionary {
       'ru': 'Отмена',
     },
     'deleteConfirm': {
-      'hy': 'Վստա՞հ եք, որ ցանկանում եք ջնջել այս ծառայությունը:',
-      'en': 'Are you sure you want to delete this service?',
-      'ru': 'Вы уверены, что хотите удалить эту услугу?',
+      'hy': 'Ջնջել',
+      'en': 'Delete',
+      'ru': 'Удалить',
     },
     'favorites': {
       'hy': 'Պահպանվածներ',

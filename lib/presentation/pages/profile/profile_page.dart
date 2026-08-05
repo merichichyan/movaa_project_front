@@ -13,6 +13,7 @@ import '../../../features/home/data/datasources/home_remote_datasource.dart';
 import '../../../features/home/data/models/specialist_model.dart';
 import 'privacy_security_page.dart';
 import 'help_support_page.dart';
+import 'specialist_offers_page.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -35,6 +36,7 @@ class _ProfilePageState extends State<ProfilePage> {
   int _experienceYears = 0;
   String? _bio;
   String? _workingHours;
+  SpecialistModel? _matchedSpecialist;
   bool _isLoading = true;
 
   String get _currentLang => LanguageController.instance.currentLanguage.code;
@@ -144,6 +146,7 @@ class _ProfilePageState extends State<ProfilePage> {
         int expYears = 0;
         String? bio;
         String? workingHours;
+        SpecialistModel? match;
         List<String> addPhones = [];
         bool hasPendingReq = false;
         bool hasRejectedReq = false;
@@ -155,7 +158,6 @@ class _ProfilePageState extends State<ProfilePage> {
             final userPhoneClean = phone.toString().replaceAll(RegExp(r'\D'), '');
             final userEmailClean = (email ?? '').toString().trim().toLowerCase();
 
-            SpecialistModel? match;
             for (final sp in specialists) {
               final spPhoneClean = (sp.phone ?? '').replaceAll(RegExp(r'\D'), '');
               final spAddPhonesClean = sp.additionalPhones.map((p) => p.replaceAll(RegExp(r'\D'), '')).toList();
@@ -208,6 +210,7 @@ class _ProfilePageState extends State<ProfilePage> {
             _experienceYears = expYears;
             _bio = bio;
             _workingHours = workingHours;
+            _matchedSpecialist = match;
             _isLoading = false;
           });
         }
@@ -1325,6 +1328,23 @@ class _ProfilePageState extends State<ProfilePage> {
                     child: Column(
                       children: [
                         if (_isSpecialist) ...[
+                          _buildMenuItem(
+                            icon: Icons.local_offer_rounded,
+                            title: _t('myOffers'),
+                            onTap: () {
+                              final specData = {
+                                'id': _matchedSpecialist?.id,
+                                'name': _fullName ?? _matchedSpecialist?.name ?? 'Մասնագետ',
+                                'salonId': _matchedSpecialist?.salonId,
+                                'salonName': _matchedSpecialist?.salonName,
+                              };
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(builder: (_) => SpecialistOffersPage(specialistData: specData)),
+                              );
+                            },
+                          ),
+                          const Divider(height: 1, thickness: 1, color: Color(0xFFF4F4F8), indent: 68),
                           _buildMenuItem(
                             icon: Icons.phone_android_rounded,
                             title: _t('changePhoneNumber'),

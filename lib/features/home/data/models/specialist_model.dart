@@ -4,6 +4,7 @@ class SpecialistModel extends SpecialistEntity {
   const SpecialistModel({
     required super.id,
     required super.name,
+    super.salonId,
     super.nameHy,
     super.nameEn,
     super.nameRu,
@@ -32,6 +33,7 @@ class SpecialistModel extends SpecialistEntity {
     return SpecialistModel(
       id: (json['id'] ?? json['Id'] ?? '').toString(),
       name: (json['name'] ?? json['Name'] ?? '').toString(),
+      salonId: getStr('salonId', 'SalonId'),
       nameHy: getStr('nameHy', 'NameHy'),
       nameEn: getStr('nameEn', 'NameEn'),
       nameRu: getStr('nameRu', 'NameRu'),

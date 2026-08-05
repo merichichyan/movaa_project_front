@@ -4,6 +4,7 @@ import 'package:equatable/equatable.dart';
 class SpecialistEntity extends Equatable {
   final String id;
   final String name;
+  final String? salonId;
   final String? nameHy;
   final String? nameEn;
   final String? nameRu;
@@ -28,6 +29,7 @@ class SpecialistEntity extends Equatable {
   const SpecialistEntity({
     required this.id,
     required this.name,
+    this.salonId,
     this.nameHy,
     this.nameEn,
     this.nameRu,
@@ -140,7 +142,7 @@ class SpecialistEntity extends Equatable {
       if (salonName!.contains(',')) {
         final parts = salonName!.split(',').map((p) => p.trim()).where((p) => p.isNotEmpty).toList();
         if (parts.isNotEmpty) {
-          final sId = rawJson['salonId']?.toString() ?? rawJson['SalonId']?.toString();
+          final sId = salonId ?? rawJson['salonId']?.toString() ?? rawJson['SalonId']?.toString();
           return parts.map((part) => {
             'salonId': sId,
             'salonName': part,
@@ -151,7 +153,7 @@ class SpecialistEntity extends Equatable {
     }
     return [
       {
-        'salonId': rawJson['salonId']?.toString() ?? rawJson['SalonId']?.toString(),
+        'salonId': salonId ?? rawJson['salonId']?.toString() ?? rawJson['SalonId']?.toString(),
         'salonName': (salonName != null && salonName!.isNotEmpty && salonName!.toLowerCase() != 'null') ? salonName : 'Անհատ',
         'workingHours': _getCleanWorkingHours(salonName ?? 'Անհատ', rawWh),
       }
@@ -162,6 +164,7 @@ class SpecialistEntity extends Equatable {
   List<Object?> get props => [
         id,
         name,
+        salonId,
         nameHy,
         nameEn,
         nameRu,
