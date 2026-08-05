@@ -15,6 +15,16 @@ class AppDictionary {
       'en': 'Change Password',
       'ru': 'Сменить пароль',
     },
+    'changePhoneNumber': {
+      'hy': 'Փոխել հեռախոսահամարը',
+      'en': 'Change Phone Number',
+      'ru': 'Сменить номер телефона',
+    },
+    'changePhoneNumbers': {
+      'hy': 'Փոխել հեռախոսահամարները',
+      'en': 'Change Phone Numbers',
+      'ru': 'Сменить номера телефонов',
+    },
     'independentBooking': {
       'hy': 'Անհատ',
       'en': 'Independent',

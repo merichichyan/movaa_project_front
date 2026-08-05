@@ -26,6 +26,8 @@ class _ProfilePageState extends State<ProfilePage> {
   String _phone = '—';
   List<String> _additionalPhones = [];
   bool _hasPendingPhoneRequest = false;
+  bool _hasRejectedPhoneRequest = false;
+  String? _rejectionNote;
   String? _email;
   String? _avatarUrl;
   bool _isSpecialist = false;
@@ -37,6 +39,68 @@ class _ProfilePageState extends State<ProfilePage> {
 
   String get _currentLang => LanguageController.instance.currentLanguage.code;
   String _t(String key) => AppDictionary.translate(key, _currentLang);
+
+  String _tr(String hy, String en, String ru) {
+    final lang = _currentLang.toLowerCase();
+    if (lang.startsWith('hy')) return hy;
+    if (lang.startsWith('ru')) return ru;
+    return en;
+  }
+
+  String _getLocalizedRejectionNote(String? rawNote) {
+    if (rawNote == null || rawNote.trim().isEmpty) return '';
+    try {
+      final decoded = json.decode(rawNote);
+      if (decoded is Map) {
+        final lang = _currentLang.toLowerCase();
+        String key = 'hy';
+        if (lang.startsWith('ru')) {
+          key = 'ru';
+        } else if (lang.startsWith('en')) {
+          key = 'en';
+        }
+        final note = decoded[key] ?? decoded['hy'] ?? decoded['en'] ?? decoded['ru'];
+        if (note != null && note.toString().trim().isNotEmpty) {
+          return note.toString().trim();
+        }
+      }
+    } catch (_) {}
+    return rawNote.trim();
+  }
+
+  String _formatExperience(int years) {
+    if (_currentLang == 'hy') return '$years տարի';
+    if (_currentLang == 'ru') {
+      if (years % 10 == 1 && years % 100 != 11) return '$years год';
+      if ([2, 3, 4].contains(years % 10) && ![12, 13, 14].contains(years % 100)) return '$years года';
+      return '$years лет';
+    }
+    return years == 1 ? '1 year' : '$years years';
+  }
+
+  String _formatTimeSlot(String text) {
+    if (_currentLang == 'ru') {
+      return text
+          .replaceAll('(Երկ-Ուրբ)', '(Пн-Пт)')
+          .replaceAll('(Երկ-Շբթ)', '(Пн-Сб)')
+          .replaceAll('(Երկ-Կիր)', '(Пн-Вс)')
+          .replaceAll('(Ամեն օր)', '(Каждый день)')
+          .replaceAll('Երկ-Ուրբ', 'Пн-Пт')
+          .replaceAll('Երկ-Շբթ', 'Пн-Сб')
+          .replaceAll('Երկ-Կիր', 'Пн-Вс');
+    }
+    if (_currentLang == 'en') {
+      return text
+          .replaceAll('(Երկ-Ուրբ)', '(Mon-Fri)')
+          .replaceAll('(Երկ-Շբթ)', '(Mon-Sat)')
+          .replaceAll('(Երկ-Կիր)', '(Mon-Sun)')
+          .replaceAll('(Ամեն օր)', '(Every day)')
+          .replaceAll('Երկ-Ուրբ', 'Mon-Fri')
+          .replaceAll('Երկ-Շբթ', 'Mon-Sat')
+          .replaceAll('Երկ-Կիր', 'Mon-Sun');
+    }
+    return text;
+  }
 
   List<String> get _allPhones {
     final list = <String>[if (_phone.isNotEmpty && _phone != '—') _phone];
@@ -82,6 +146,8 @@ class _ProfilePageState extends State<ProfilePage> {
         String? workingHours;
         List<String> addPhones = [];
         bool hasPendingReq = false;
+        bool hasRejectedReq = false;
+        String? rejNote;
 
         if (isSpec) {
           try {
@@ -92,8 +158,9 @@ class _ProfilePageState extends State<ProfilePage> {
             SpecialistModel? match;
             for (final sp in specialists) {
               final spPhoneClean = (sp.phone ?? '').replaceAll(RegExp(r'\D'), '');
+              final spAddPhonesClean = sp.additionalPhones.map((p) => p.replaceAll(RegExp(r'\D'), '')).toList();
               final spEmailClean = (sp.rawJson['email'] ?? '').toString().trim().toLowerCase();
-              if ((userPhoneClean.isNotEmpty && spPhoneClean.contains(userPhoneClean)) ||
+              if ((userPhoneClean.isNotEmpty && (spPhoneClean.contains(userPhoneClean) || spAddPhonesClean.any((p) => p.contains(userPhoneClean)))) ||
                   (userEmailClean.isNotEmpty && spEmailClean == userEmailClean)) {
                 match = sp;
                 break;
@@ -113,8 +180,14 @@ class _ProfilePageState extends State<ProfilePage> {
                 '/auth/phone-change-request/status',
                 queryParameters: {'phone': phone},
               );
-              if (statusRes.data != null && statusRes.data['hasPending'] == true) {
-                hasPendingReq = true;
+              if (statusRes.data != null) {
+                if (statusRes.data['hasPending'] == true) {
+                  hasPendingReq = true;
+                }
+                if (statusRes.data['hasRejected'] == true) {
+                  hasRejectedReq = true;
+                  rejNote = statusRes.data['rejectionNote']?.toString();
+                }
               }
             } catch (_) {}
           } catch (_) {}
@@ -126,6 +199,8 @@ class _ProfilePageState extends State<ProfilePage> {
             _phone = phone.toString();
             _additionalPhones = addPhones;
             _hasPendingPhoneRequest = hasPendingReq;
+            _hasRejectedPhoneRequest = hasRejectedReq;
+            _rejectionNote = rejNote;
             _email = email?.toString();
             _avatarUrl = avatar?.toString();
             _isSpecialist = isSpec;
@@ -403,7 +478,7 @@ class _ProfilePageState extends State<ProfilePage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              _currentLang == 'hy' ? 'Փոխել հեռախոսահամարները' : 'Change Phone Numbers',
+                              _tr('Փոխել հեռախոսահամարները', 'Change Phone Numbers', 'Сменить номера телефонов'),
                               style: const TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.bold,
@@ -412,7 +487,7 @@ class _ProfilePageState extends State<ProfilePage> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              _currentLang == 'hy' ? 'Մուտքագրեք նոր հեռախոսահամարները' : 'Enter your new phone numbers',
+                              _tr('Մուտքագրեք նոր հեռախոսահամարները', 'Enter your new phone numbers', 'Введите новые номера телефонов'),
                               style: const TextStyle(fontSize: 12, color: Color(0xFF7A7A90)),
                             ),
                           ],
@@ -425,7 +500,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     controller: primaryPhoneController,
                     keyboardType: TextInputType.phone,
                     decoration: InputDecoration(
-                      labelText: _currentLang == 'hy' ? 'Հիմնական հեռախոսահամար *' : 'Primary Phone Number *',
+                      labelText: _tr('Հիմնական հեռախոսահամար *', 'Primary Phone Number *', 'Основной номер телефона *'),
                       prefixIcon: const Icon(Icons.phone_outlined, color: AppColors.primary),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                     ),
@@ -439,7 +514,7 @@ class _ProfilePageState extends State<ProfilePage> {
                             controller: addPhoneControllers[i],
                             keyboardType: TextInputType.phone,
                             decoration: InputDecoration(
-                              labelText: _currentLang == 'hy' ? 'Լրացուցիչ համար ${i + 1}' : 'Additional Phone ${i + 1}',
+                              labelText: _tr('Լրացուցիչ համար ${i + 1}', 'Additional Phone ${i + 1}', 'Дополнительный номер ${i + 1}'),
                               prefixIcon: const Icon(Icons.phone_paused_outlined, color: AppColors.primary),
                               border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                             ),
@@ -464,7 +539,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       });
                     },
                     icon: const Icon(Icons.add_call, size: 18),
-                    label: Text(_currentLang == 'hy' ? 'Ավելացնել հեռախոսահամար' : 'Add Phone Number'),
+                    label: Text(_tr('Ավելացնել հեռախոսահամար', 'Add Phone Number', 'Добавить номер телефона')),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppColors.primary,
                       side: const BorderSide(color: AppColors.primary),
@@ -483,7 +558,7 @@ class _ProfilePageState extends State<ProfilePage> {
                               if (newPrimary.isEmpty) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                    content: Text(_currentLang == 'hy' ? 'Հիմնական հեռախոսահամարը պարտադիր է' : 'Primary phone number is required'),
+                                    content: Text(_tr('Հիմնական հեռախոսահամարը պարտադիր է', 'Primary phone number is required', 'Основной номер телефона обязателен')),
                                     backgroundColor: Colors.red,
                                   ),
                                 );
@@ -513,9 +588,11 @@ class _ProfilePageState extends State<ProfilePage> {
                                     _hasPendingPhoneRequest = true;
                                   });
                                   final msg = response.data?['message'] ??
-                                      (_currentLang == 'hy'
-                                          ? 'Ձեր փոփոխությունը ուղարկվել է ադմինիստրատորին և սպասվում է հաստատման, երբ որ հաստատվի, այն ժամանակ էլ տվյալները կփոխվեն ու ցուցադրվեն:'
-                                          : 'Your request has been sent to admin and is awaiting approval.');
+                                      _tr(
+                                        'Ձեր դիմումը գտնվում է նույնականացման և հաստատման փուլում։ Հաստատման ավարտից հետո Ձեր տվյալները կթարմացվեն և կարտացոլվեն համակարգում։',
+                                        'Your request is currently undergoing verification and approval. Once approved, your details will be updated in the system.',
+                                        'Ваш запрос находится на этапе проверки и утверждения. После утверждения ваши данные будут обновлены в системе.',
+                                      );
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
                                       content: Text(msg),
@@ -547,7 +624,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       child: isSubmitting
                           ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5))
                           : Text(
-                              _currentLang == 'hy' ? 'ՈՒՂԱՐԿԵԼ ՀԱՅՏԸ' : 'SUBMIT REQUEST',
+                              _tr('ՈՒՂԱՐԿԵԼ ՀԱՅՏԸ', 'SUBMIT REQUEST', 'ОТПРАВИТЬ ЗАПРОС'),
                               style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
                             ),
                     ),
@@ -706,7 +783,7 @@ class _ProfilePageState extends State<ProfilePage> {
                               if (newPass.length < 6) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                    content: Text(_currentLang == 'hy' ? 'Գաղտնաբառը պետք է լինի առնվազն 6 նիշ' : 'Password must be at least 6 characters'),
+                                    content: Text(_tr('Գաղտնաբառը պետք է լինի առնվազն 6 նիշ', 'Password must be at least 6 characters', 'Пароль должен содержать минимум 6 символов')),
                                     backgroundColor: Colors.red,
                                   ),
                                 );
@@ -717,7 +794,7 @@ class _ProfilePageState extends State<ProfilePage> {
                                 setBottomSheetState(() => showMismatchError = true);
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                    content: Text(_currentLang == 'hy' ? 'Գաղտնաբառերը չեն համընկնում' : 'Passwords do not match'),
+                                    content: Text(_tr('Գաղտնաբառերը չեն համընկնում', 'Passwords do not match', 'Пароли не совпадают')),
                                     backgroundColor: Colors.red,
                                   ),
                                 );
@@ -746,7 +823,7 @@ class _ProfilePageState extends State<ProfilePage> {
                                   Navigator.pop(ctx);
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
-                                      content: Text(_currentLang == 'hy' ? 'Գաղտնաբառը հաջողությամբ փոխվեց' : 'Password changed successfully'),
+                                      content: Text(_tr('Գաղտնաբառը հաջողությամբ փոխվեց', 'Password changed successfully', 'Пароль успешно изменен')),
                                       backgroundColor: Colors.green,
                                     ),
                                   );
@@ -931,28 +1008,30 @@ class _ProfilePageState extends State<ProfilePage> {
                           runSpacing: 8,
                           alignment: WrapAlignment.center,
                           children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF4F4F9),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(Icons.phone_outlined, size: 14, color: AppColors.primary),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    _allPhones.join(', '),
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
-                                      color: Color(0xFF6E6E85),
+                            for (final p in _allPhones)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF4F4F9),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: AppColors.primary.withValues(alpha: 0.12)),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.phone_outlined, size: 14, color: AppColors.primary),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      p,
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFF6E6E85),
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
-                            ),
                             if (_email != null && _email!.trim().isNotEmpty)
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -1018,7 +1097,7 @@ class _ProfilePageState extends State<ProfilePage> {
                                         ),
                                         const SizedBox(height: 2),
                                         Text(
-                                          '$_experienceYears ${_t('years')}',
+                                          _formatExperience(_experienceYears),
                                           style: const TextStyle(
                                             fontSize: 15,
                                             fontWeight: FontWeight.w700,
@@ -1096,7 +1175,7 @@ class _ProfilePageState extends State<ProfilePage> {
                                                 if (timeSlot != null && timeSlot.isNotEmpty) ...[
                                                   const SizedBox(height: 2),
                                                   Text(
-                                                    timeSlot,
+                                                    _formatTimeSlot(timeSlot),
                                                     style: const TextStyle(
                                                       fontSize: 12,
                                                       fontWeight: FontWeight.w600,
@@ -1129,11 +1208,11 @@ class _ProfilePageState extends State<ProfilePage> {
                                 children: [
                                   Row(
                                     children: [
-                                      Icon(Icons.notes_rounded, size: 16, color: AppColors.primary),
+                                      const Icon(Icons.notes_rounded, size: 16, color: AppColors.primary),
                                       const SizedBox(width: 6),
-                                      const Text(
-                                        'ՆԿԱՐԱԳՐՈՒԹՅՈՒՆ',
-                                        style: TextStyle(
+                                      Text(
+                                        _t('description').toUpperCase(),
+                                        style: const TextStyle(
                                           fontSize: 10,
                                           fontWeight: FontWeight.w700,
                                           color: Color(0xFF8C8CA1),
@@ -1176,10 +1255,52 @@ class _ProfilePageState extends State<ProfilePage> {
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(
-                              _currentLang == 'hy'
-                                  ? 'Ձեր փոփոխությունը ուղարկվել է ադմինիստրատորին և սպասվում է հաստատման, երբ որ հաստատվի, այն ժամանակ էլ տվյալները կփոխվեն ու ցուցադրվեն:'
-                                  : 'Your request has been sent to admin and is awaiting approval.',
+                              _tr(
+                                'Ձեր դիմումը գտնվում է նույնականացման և հաստատման փուլում։ Հաստատման ավարտից հետո Ձեր տվյալները կթարմացվեն և կարտացոլվեն համակարգում։',
+                                'Your request is currently undergoing verification and approval. Once approved, your details will be updated in the system.',
+                                'Ваш запрос находится на этапе проверки и утверждения. После утверждения ваши данные будут обновлены в системе.',
+                              ),
                               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF873800), height: 1.3),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                  if (_hasRejectedPhoneRequest && !_hasPendingPhoneRequest)
+                    Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(top: 14),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFF2F0),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFFFCCC7)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.error_outline_rounded, color: Color(0xFFFF4D4F), size: 22),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _tr(
+                                    'Ձեր հեռախոսահամարի փոփոխման հայտը մերժվել է:',
+                                    'Your phone number change request was rejected.',
+                                    'Ваш запрос на изменение номера телефона был отклонен:',
+                                  ),
+                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFFCF1322)),
+                                ),
+                                if (_rejectionNote != null && _rejectionNote!.trim().isNotEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '${_tr('Պատճառ՝', 'Reason:', 'Причина:')} ${_getLocalizedRejectionNote(_rejectionNote)}',
+                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Color(0xFF5C0011)),
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
                         ],
@@ -1206,7 +1327,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         if (_isSpecialist) ...[
                           _buildMenuItem(
                             icon: Icons.phone_android_rounded,
-                            title: _currentLang == 'hy' ? 'Փոխել հեռախոսահամարը' : 'Change Phone Number',
+                            title: _t('changePhoneNumber'),
                             onTap: _showChangePhoneModal,
                           ),
                           const Divider(height: 1, thickness: 1, color: Color(0xFFF4F4F8), indent: 68),
