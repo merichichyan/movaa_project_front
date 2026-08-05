@@ -10,6 +10,11 @@ class AppDictionary {
       'en': 'Specialist',
       'ru': 'Мастер',
     },
+    'changePassword': {
+      'hy': 'Փոխել գաղտնաբառը',
+      'en': 'Change Password',
+      'ru': 'Сменить пароль',
+    },
     'independentBooking': {
       'hy': 'Անհատ',
       'en': 'Independent',

@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:dio/dio.dart';
+import '../../../core/network/dio_client.dart';
 import '../../../core/l10n/app_dictionary.dart';
 import '../../../core/l10n/language_controller.dart';
 import '../../../core/services/auth_token_service.dart';
@@ -322,6 +324,232 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
+  void _showChangePasswordModal() {
+    final currentPassController = TextEditingController();
+    final newPassController = TextEditingController();
+    final confirmPassController = TextEditingController();
+    bool obscureCurrent = true;
+    bool obscureNew = true;
+    bool obscureConfirm = true;
+    bool isSubmitting = false;
+    bool showMismatchError = false;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setBottomSheetState) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE0E0EC),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(Icons.key_rounded, color: AppColors.primary, size: 24),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _t('changePassword'),
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              _currentLang == 'hy' ? 'Մուտքագրեք նոր գաղտնաբառը' : (_currentLang == 'ru' ? 'Введите новый пароль' : 'Enter your new password'),
+                              style: const TextStyle(fontSize: 12, color: Color(0xFF7A7A90)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  // Current Password
+                  TextField(
+                    controller: currentPassController,
+                    obscureText: obscureCurrent,
+                    decoration: InputDecoration(
+                      labelText: _currentLang == 'hy' ? 'Ընթացիկ գաղտնաբառ' : (_currentLang == 'ru' ? 'Текущий пароль' : 'Current Password'),
+                      prefixIcon: const Icon(Icons.lock_outline_rounded, color: AppColors.primary),
+                      suffixIcon: IconButton(
+                        icon: Icon(obscureCurrent ? Icons.visibility_off : Icons.visibility, color: const Color(0xFF8C8CA1)),
+                        onPressed: () => setBottomSheetState(() => obscureCurrent = !obscureCurrent),
+                      ),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  // New Password
+                  TextField(
+                    controller: newPassController,
+                    obscureText: obscureNew,
+                    onChanged: (_) => setBottomSheetState(() {
+                      if (showMismatchError && newPassController.text == confirmPassController.text) {
+                        showMismatchError = false;
+                      }
+                    }),
+                    decoration: InputDecoration(
+                      labelText: _currentLang == 'hy' ? 'Նոր գաղտնաբառ (նվազ․ 6 նիշ)' : (_currentLang == 'ru' ? 'Новый пароль (мин. 6 симв.)' : 'New Password (min 6 chars)'),
+                      prefixIcon: const Icon(Icons.lock_reset_rounded, color: AppColors.primary),
+                      suffixIcon: IconButton(
+                        icon: Icon(obscureNew ? Icons.visibility_off : Icons.visibility, color: const Color(0xFF8C8CA1)),
+                        onPressed: () => setBottomSheetState(() => obscureNew = !obscureNew),
+                      ),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  // Confirm Password
+                  TextField(
+                    controller: confirmPassController,
+                    obscureText: obscureConfirm,
+                    onChanged: (_) => setBottomSheetState(() {
+                      if (showMismatchError && newPassController.text == confirmPassController.text) {
+                        showMismatchError = false;
+                      }
+                    }),
+                    decoration: InputDecoration(
+                      labelText: _currentLang == 'hy' ? 'Կրկնել նոր գաղտնաբառը' : (_currentLang == 'ru' ? 'Подтвердите новый пароль' : 'Confirm New Password'),
+                      prefixIcon: const Icon(Icons.check_circle_outline_rounded, color: AppColors.primary),
+                      errorText: showMismatchError
+                          ? (_currentLang == 'hy' ? 'Գաղտնաբառերը չեն համընկնում' : (_currentLang == 'ru' ? 'Пароли не совпадают' : 'Passwords do not match'))
+                          : null,
+                      suffixIcon: IconButton(
+                        icon: Icon(obscureConfirm ? Icons.visibility_off : Icons.visibility, color: const Color(0xFF8C8CA1)),
+                        onPressed: () => setBottomSheetState(() => obscureConfirm = !obscureConfirm),
+                      ),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 52,
+                    child: ElevatedButton(
+                      onPressed: isSubmitting
+                          ? null
+                          : () async {
+                              final currentPass = currentPassController.text.trim();
+                              final newPass = newPassController.text.trim();
+                              final confirmPass = confirmPassController.text.trim();
+
+                              if (newPass.length < 6) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(_currentLang == 'hy' ? 'Գաղտնաբառը պետք է լինի առնվազն 6 նիշ' : 'Password must be at least 6 characters'),
+                                    backgroundColor: Colors.red,
+                                  ),
+                                );
+                                return;
+                              }
+
+                              if (newPass != confirmPass) {
+                                setBottomSheetState(() => showMismatchError = true);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(_currentLang == 'hy' ? 'Գաղտնաբառերը չեն համընկնում' : 'Passwords do not match'),
+                                    backgroundColor: Colors.red,
+                                  ),
+                                );
+                                return;
+                              }
+
+                              setBottomSheetState(() {
+                                showMismatchError = false;
+                                isSubmitting = true;
+                              });
+
+                              try {
+                                final userData = await AuthTokenService.getUserData();
+                                final phone = userData?['phone'] ?? _phone;
+
+                                await sl<DioClient>().instance.post(
+                                  '/auth/change-password',
+                                  data: {
+                                    'phone': phone,
+                                    'currentPassword': currentPass,
+                                    'newPassword': newPass,
+                                  },
+                                );
+
+                                if (mounted) {
+                                  Navigator.pop(ctx);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(_currentLang == 'hy' ? 'Գաղտնաբառը հաջողությամբ փոխվեց' : 'Password changed successfully'),
+                                      backgroundColor: Colors.green,
+                                    ),
+                                  );
+                                }
+                              } catch (e) {
+                                setBottomSheetState(() => isSubmitting = false);
+                                String errMsg = e.toString();
+                                if (e is DioException && e.response?.data != null && e.response?.data['message'] != null) {
+                                  errMsg = e.response?.data['message'];
+                                }
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(errMsg),
+                                      backgroundColor: Colors.red,
+                                    ),
+                                  );
+                                }
+                              }
+                            },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      ),
+                      child: isSubmitting
+                          ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5))
+                          : Text(
+                              _currentLang == 'hy' ? 'ՊԱՀՊԱՆԵԼ' : (_currentLang == 'ru' ? 'СОХРАНИТЬ' : 'SAVE'),
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
+                            ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _buildSectionHeader(String title) {
     return Padding(
@@ -712,6 +940,12 @@ class _ProfilePageState extends State<ProfilePage> {
                     ),
                     child: Column(
                       children: [
+                        _buildMenuItem(
+                          icon: Icons.key_rounded,
+                          title: _t('changePassword'),
+                          onTap: _showChangePasswordModal,
+                        ),
+                        const Divider(height: 1, thickness: 1, color: Color(0xFFF4F4F8), indent: 68),
                         _buildMenuItem(
                           icon: Icons.lock_outline_rounded,
                           title: _t('privacyAndSecurity'),

@@ -20,12 +20,16 @@ class _SpecialistServicesPageState extends State<SpecialistServicesPage> with Si
   late TabController _tabController;
   SpecialistModel? _currentSpecialist;
   List<Map<String, dynamic>> _services = [];
+  List<Map<String, dynamic>> _myOffers = [];
   bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(length: 3, vsync: this);
+    _tabController.addListener(() {
+      if (mounted) setState(() {});
+    });
     LanguageController.instance.addListener(_onLanguageChanged);
     _loadSpecialistData();
   }
@@ -47,8 +51,6 @@ class _SpecialistServicesPageState extends State<SpecialistServicesPage> with Si
     if (lang == 'ru') return ru;
     return hy;
   }
-
-
 
   Future<void> _loadSpecialistData() async {
     setState(() => _isLoading = true);
@@ -84,12 +86,33 @@ class _SpecialistServicesPageState extends State<SpecialistServicesPage> with Si
           } else {
             _services = [];
           }
+
+          // Load discount offers created by/for this specialist
+          await _loadOffers();
         }
       }
     } catch (e) {
       debugPrint('Failed to load specialist services: $e');
     } finally {
       if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _loadOffers() async {
+    if (_currentSpecialist == null) return;
+    try {
+      final response = await sl<DioClient>().instance.get('/offers?activeOnly=false');
+      if (response.data is List) {
+        final allOffers = List<Map<String, dynamic>>.from(response.data);
+        setState(() {
+          _myOffers = allOffers.where((o) {
+            final spId = (o['specialistId'] ?? o['SpecialistId'])?.toString();
+            return spId == _currentSpecialist!.id;
+          }).toList();
+        });
+      }
+    } catch (e) {
+      debugPrint('Failed to load offers: $e');
     }
   }
 
@@ -442,12 +465,18 @@ class _SpecialistServicesPageState extends State<SpecialistServicesPage> with Si
         elevation: 0,
         centerTitle: true,
         title: Text(
-          _tr('Ծառայություններ', 'Services', 'Услуги'),
+          _tr('Ծառայություններ և Զեղչեր', 'Services & Discounts', 'Услуги и Скидки'),
           style: const TextStyle(color: AppColors.textPrimary, fontSize: 18, fontWeight: FontWeight.bold),
         ),
         actions: [
           IconButton(
-            onPressed: () => _showAddEditServiceModal(),
+            onPressed: () {
+              if (_tabController.index == 2) {
+                _showAddEditOfferModal();
+              } else {
+                _showAddEditServiceModal();
+              }
+            },
             icon: Container(
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
@@ -465,11 +494,12 @@ class _SpecialistServicesPageState extends State<SpecialistServicesPage> with Si
           indicatorWeight: 3,
           labelColor: const Color(0xFFFF2D55),
           unselectedLabelColor: const Color(0xFF8E8E9F),
-          labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-          unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+          labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+          unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
           tabs: [
             Tab(text: '${_tr('Ակտիվ', 'Active', 'Активные')} (${activeServices.length})'),
             Tab(text: '${_tr('Ոչ ակտիվ', 'Inactive', 'Неактивные')} (${inactiveServices.length})'),
+            Tab(text: '${_tr('Զեղչեր', 'Discounts', 'Скидки')} (${_myOffers.length})'),
           ],
         ),
       ),
@@ -480,8 +510,495 @@ class _SpecialistServicesPageState extends State<SpecialistServicesPage> with Si
               children: [
                 _buildServicesList(activeServices, true),
                 _buildServicesList(inactiveServices, false),
+                _buildOffersList(_myOffers),
               ],
             ),
+    );
+  }
+
+  void _showAddEditOfferModal([Map<String, dynamic>? existingOffer, int? index]) {
+    final isEditing = existingOffer != null;
+    final titleHyController = TextEditingController(text: existingOffer?['titleHy'] ?? existingOffer?['title'] ?? '');
+    final titleEnController = TextEditingController(text: existingOffer?['titleEn'] ?? '');
+    final titleRuController = TextEditingController(text: existingOffer?['titleRu'] ?? '');
+
+    final subtitleHyController = TextEditingController(text: existingOffer?['subtitleHy'] ?? existingOffer?['subtitle'] ?? '');
+    final subtitleEnController = TextEditingController(text: existingOffer?['subtitleEn'] ?? '');
+    final subtitleRuController = TextEditingController(text: existingOffer?['subtitleRu'] ?? '');
+
+    final discountController = TextEditingController(text: existingOffer?['discountPercent']?.toString() ?? '20');
+    final validUntilController = TextEditingController(text: existingOffer?['validUntil']?.toString() ?? '31/12/2026');
+
+    bool isTranslating = false;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setModalState) {
+          Future<void> autoTranslate() async {
+            final hyText = titleHyController.text.trim();
+            if (hyText.isEmpty) return;
+
+            setModalState(() => isTranslating = true);
+            try {
+              final translationDio = Dio();
+              final response = await translationDio.get(
+                'https://translate.googleapis.com/translate_a/single',
+                queryParameters: {'client': 'gtx', 'sl': 'hy', 'tl': 'en', 'dt': 't', 'q': hyText},
+              );
+              final ruResponse = await translationDio.get(
+                'https://translate.googleapis.com/translate_a/single',
+                queryParameters: {'client': 'gtx', 'sl': 'hy', 'tl': 'ru', 'dt': 't', 'q': hyText},
+              );
+
+              if (response.data is List && (response.data as List).isNotEmpty) {
+                final enResult = response.data[0][0][0]?.toString();
+                if (enResult != null) titleEnController.text = enResult;
+              }
+              if (ruResponse.data is List && (ruResponse.data as List).isNotEmpty) {
+                final ruResult = ruResponse.data[0][0][0]?.toString();
+                if (ruResult != null) titleRuController.text = ruResult;
+              }
+            } catch (e) {
+              debugPrint('Auto-translation failed: $e');
+            } finally {
+              setModalState(() => isTranslating = false);
+            }
+          }
+
+          return Padding(
+            padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+            child: Container(
+              padding: const EdgeInsets.all(24),
+              decoration: const BoxDecoration(
+                color: Color(0xFF1E2337),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            isEditing ? _tr('Փոփոխել Զեղչը', 'Edit Discount', 'Редактировать Скидку') : _tr('Ավելացնել Նոր Զեղչ / Առաջարկ', 'Add New Discount / Offer', 'Добавить Скидку / Акцию'),
+                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                          ),
+                        ),
+                        InkWell(
+                          onTap: autoTranslate,
+                          borderRadius: BorderRadius.circular(20),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)]),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (isTranslating)
+                                  const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                else
+                                  const Icon(Icons.auto_awesome, color: Colors.amber, size: 14),
+                                const SizedBox(width: 4),
+                                Text(_tr('⚡ Ավտո-Թարգմանել', '⚡ Auto-Translate', '⚡ Авто-Перевод'), style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+
+                    // Armenian Title
+                    TextField(
+                      controller: titleHyController,
+                      style: const TextStyle(color: Colors.white, fontSize: 14),
+                      decoration: InputDecoration(
+                        labelText: _tr('Զեղչի Անվանում (🇦🇲 Հայերեն) *', 'Title (🇦🇲 Armenian) *', 'Название (🇦🇲 Армянский) *'),
+                        labelStyle: const TextStyle(color: Colors.white70, fontSize: 13),
+                        filled: true,
+                        fillColor: const Color(0xFF131728),
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+
+                    // English Title
+                    TextField(
+                      controller: titleEnController,
+                      style: const TextStyle(color: Colors.white, fontSize: 14),
+                      decoration: InputDecoration(
+                        labelText: _tr('Title (🇬🇧 English)', 'Title (🇬🇧 English)', 'Название (🇬🇧 Английский)'),
+                        labelStyle: const TextStyle(color: Colors.white70, fontSize: 13),
+                        filled: true,
+                        fillColor: const Color(0xFF131728),
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Russian Title
+                    TextField(
+                      controller: titleRuController,
+                      style: const TextStyle(color: Colors.white, fontSize: 14),
+                      decoration: InputDecoration(
+                        labelText: _tr('Заголовок (🇷🇺 Русский)', 'Title (🇷🇺 Russian)', 'Название (🇷🇺 Русский)'),
+                        labelStyle: const TextStyle(color: Colors.white70, fontSize: 13),
+                        filled: true,
+                        fillColor: const Color(0xFF131728),
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Subtitle / Description
+                    TextField(
+                      controller: subtitleHyController,
+                      style: const TextStyle(color: Colors.white, fontSize: 14),
+                      decoration: InputDecoration(
+                        labelText: _tr('Նկարագրություն / Ենթավերնագիր', 'Subtitle / Description', 'Описание / Подзаголовок'),
+                        labelStyle: const TextStyle(color: Colors.white70, fontSize: 13),
+                        filled: true,
+                        fillColor: const Color(0xFF131728),
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Discount % & Expiration Date
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: discountController,
+                            keyboardType: TextInputType.number,
+                            style: const TextStyle(color: Colors.white, fontSize: 14),
+                            decoration: InputDecoration(
+                              labelText: _tr('Զեղչի % (օր. 20) *', 'Discount % (e.g. 20) *', 'Скидка % (напр. 20) *'),
+                              labelStyle: const TextStyle(color: Colors.white70, fontSize: 12),
+                              filled: true,
+                              fillColor: const Color(0xFF131728),
+                              isDense: true,
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
+                            controller: validUntilController,
+                            style: const TextStyle(color: Colors.white, fontSize: 14),
+                            decoration: InputDecoration(
+                              labelText: _tr('Վերջնաժամկետ (օր. 31/12)', 'Valid until (e.g. 31/12)', 'Срок (напр. 31/12)'),
+                              labelStyle: const TextStyle(color: Colors.white70, fontSize: 12),
+                              filled: true,
+                              fillColor: const Color(0xFF131728),
+                              isDense: true,
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+
+                    // Action buttons
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            child: Text(_tr('ՉԵՂԱՐԿԵԼ', 'CANCEL', 'ОТМЕНА'), style: const TextStyle(color: Colors.white54, fontWeight: FontWeight.bold, fontSize: 13)),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: ElevatedButton(
+                            onPressed: () async {
+                              final hyTitle = titleHyController.text.trim();
+                              if (hyTitle.isEmpty) return;
+                              final disc = double.tryParse(discountController.text.trim()) ?? 20.0;
+
+                              var enTitle = titleEnController.text.trim();
+                              var ruTitle = titleRuController.text.trim();
+                              if (enTitle.isEmpty) enTitle = hyTitle;
+                              if (ruTitle.isEmpty) ruTitle = hyTitle;
+
+                              final payload = {
+                                'title': hyTitle,
+                                'titleHy': hyTitle,
+                                'titleEn': enTitle,
+                                'titleRu': ruTitle,
+                                'subtitle': subtitleHyController.text.trim(),
+                                'subtitleHy': subtitleHyController.text.trim(),
+                                'subtitleEn': subtitleEnController.text.trim(),
+                                'subtitleRu': subtitleRuController.text.trim(),
+                                'badgeText': '-${disc.toInt()}%',
+                                'badgeTextHy': '-${disc.toInt()}%',
+                                'badgeTextEn': '-${disc.toInt()}%',
+                                'badgeTextRu': '-${disc.toInt()}%',
+                                'discountPercent': disc,
+                                'specialistId': _currentSpecialist!.id,
+                                'specialistName': _currentSpecialist!.name,
+                                'salonId': _currentSpecialist!.rawJson['salonId'],
+                                'salonName': _currentSpecialist!.salonName,
+                                'validUntil': validUntilController.text.trim(),
+                                'isActive': true,
+                              };
+
+                              try {
+                                if (isEditing && existingOffer?['id'] != null) {
+                                  await sl<DioClient>().instance.put('/offers/${existingOffer!['id']}', data: payload);
+                                } else {
+                                  await sl<DioClient>().instance.post('/offers', data: payload);
+                                }
+                                Navigator.pop(ctx);
+                                await _loadOffers();
+                              } catch (e) {
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text('Պահպանումը ձախողվեց: $e'), backgroundColor: Colors.red),
+                                  );
+                                }
+                              }
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF6366F1),
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                            ),
+                            child: Text(
+                              _tr('ՊԱՀՊԱՆԵԼ', 'SAVE', 'СОХРАНИТЬ'),
+                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _toggleOfferActive(Map<String, dynamic> offer) async {
+    try {
+      final id = offer['id'] ?? offer['Id'];
+      final currentActive = offer['isActive'] ?? offer['IsActive'] ?? true;
+      await sl<DioClient>().instance.post(
+        '/offers/$id/toggle',
+        data: {'isBlocked': currentActive},
+      );
+      await _loadOffers();
+    } catch (e) {
+      debugPrint('Error toggling offer: $e');
+    }
+  }
+
+  Future<void> _deleteOffer(Map<String, dynamic> offer) async {
+    try {
+      final id = offer['id'] ?? offer['Id'];
+      await sl<DioClient>().instance.delete('/offers/$id');
+      await _loadOffers();
+    } catch (e) {
+      debugPrint('Error deleting offer: $e');
+    }
+  }
+
+  Widget _buildOffersList(List<Map<String, dynamic>> list) {
+    if (list.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.local_offer_outlined, size: 60, color: Colors.grey[300]),
+            const SizedBox(height: 12),
+            Text(
+              _tr('Դուք դեռ զեղչեր չեք ավելացրել', 'You have not added any discounts yet', 'Вы еще не добавили скидки'),
+              style: const TextStyle(color: Color(0xFF8E8E9F), fontSize: 14),
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton.icon(
+              onPressed: () => _showAddEditOfferModal(),
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: Text(_tr('Ավելացնել Զեղչ', 'Add Discount', 'Добавить Скидку')),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFFF2D55),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.all(16),
+      itemCount: list.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 12),
+      itemBuilder: (context, i) {
+        final offer = list[i];
+        final title = (offer['titleHy'] ?? offer['title'] ?? '').toString();
+        final subtitle = (offer['subtitleHy'] ?? offer['subtitle'] ?? '').toString();
+        final discountPercent = offer['discountPercent'] ?? offer['DiscountPercent'] ?? 20;
+        final validUntil = (offer['validUntil'] ?? offer['ValidUntil'] ?? '').toString();
+        final isActive = offer['isActive'] ?? offer['IsActive'] ?? true;
+
+        return Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: isActive ? const Color(0xFFFF2D55).withOpacity(0.3) : const Color(0xFFF0EFF5)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.03),
+                blurRadius: 10,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                // Discount Badge Circle
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: isActive ? const Color(0xFFFFEAEA) : const Color(0xFFF2F3F8),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Center(
+                    child: Text(
+                      '-${discountPercent.toInt()}%',
+                      style: TextStyle(
+                        color: isActive ? const Color(0xFFFF2D55) : Colors.grey,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 14),
+
+                // Offer details
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      if (subtitle.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle,
+                          style: const TextStyle(fontSize: 12, color: Color(0xFF8E8E9F)),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                      if (validUntil.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            const Icon(Icons.event_available_rounded, size: 13, color: Color(0xFFFF2D55)),
+                            const SizedBox(width: 4),
+                            Text(
+                              '${_tr('Մինչև', 'Until', 'До')}: $validUntil',
+                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFFF2D55)),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+
+                // Popup Options Menu
+                PopupMenuButton<String>(
+                  icon: const Icon(Icons.more_vert_rounded, color: Color(0xFF8E8E9F)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  onSelected: (val) {
+                    if (val == 'edit') {
+                      _showAddEditOfferModal(offer, i);
+                    } else if (val == 'toggle') {
+                      _toggleOfferActive(offer);
+                    } else if (val == 'delete') {
+                      _deleteOffer(offer);
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    PopupMenuItem(
+                      value: 'edit',
+                      child: Row(
+                        children: const [
+                          Icon(Icons.edit_outlined, size: 18, color: AppColors.primary),
+                          SizedBox(width: 10),
+                          Text('Փոփոխել', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                        ],
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'toggle',
+                      child: Row(
+                        children: [
+                          Icon(
+                            isActive ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                            size: 18,
+                            color: Colors.orange,
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            isActive ? 'Դարձնել ոչ ակտիվ' : 'Դարձնել ակտիվ',
+                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'delete',
+                      child: Row(
+                        children: const [
+                          Icon(Icons.delete_outline_rounded, size: 18, color: Colors.red),
+                          SizedBox(width: 10),
+                          Text('Ջնջել', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.red)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
