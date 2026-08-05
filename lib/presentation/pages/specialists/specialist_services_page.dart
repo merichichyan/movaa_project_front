@@ -763,8 +763,8 @@ class _SpecialistServicesPageState extends State<SpecialistServicesPage> with Si
                               };
 
                               try {
-                                if (isEditing && existingOffer?['id'] != null) {
-                                  await sl<DioClient>().instance.put('/offers/${existingOffer!['id']}', data: payload);
+                                if (isEditing && existingOffer['id'] != null) {
+                                  await sl<DioClient>().instance.put('/offers/${existingOffer['id']}', data: payload);
                                 } else {
                                   await sl<DioClient>().instance.post('/offers', data: payload);
                                 }
@@ -870,10 +870,10 @@ class _SpecialistServicesPageState extends State<SpecialistServicesPage> with Si
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: isActive ? const Color(0xFFFF2D55).withOpacity(0.3) : const Color(0xFFF0EFF5)),
+            border: Border.all(color: isActive ? const Color(0xFFFF2D55).withValues(alpha: 0.3) : const Color(0xFFF0EFF5)),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.03),
+                color: Colors.black.withValues(alpha: 0.03),
                 blurRadius: 10,
                 offset: const Offset(0, 3),
               ),

@@ -52,6 +52,28 @@ class SpecialistEntity extends Equatable {
 
   String get workplacesJson => rawJson['workplacesJson']?.toString() ?? rawJson['WorkplacesJson']?.toString() ?? '[]';
 
+  String get additionalPhonesJson => rawJson['additionalPhonesJson']?.toString() ?? rawJson['AdditionalPhonesJson']?.toString() ?? '[]';
+
+  List<String> get additionalPhones {
+    try {
+      if (additionalPhonesJson.isEmpty || additionalPhonesJson == '[]') return [];
+      final List parsed = jsonDecode(additionalPhonesJson);
+      return parsed.map((e) => e.toString()).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  List<String> get allPhones {
+    final list = <String>[if (phone != null && phone!.isNotEmpty) phone!];
+    for (final p in additionalPhones) {
+      if (p.isNotEmpty && !list.contains(p)) {
+        list.add(p);
+      }
+    }
+    return list;
+  }
+
   String _getCleanWorkingHours(String salonName, String rawHours) {
     if (rawHours.isEmpty) return '10:00 - 22:00';
     if (!rawHours.contains('|') && !rawHours.contains(': ')) {

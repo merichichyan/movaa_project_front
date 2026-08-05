@@ -24,6 +24,8 @@ class ProfilePage extends StatefulWidget {
 class _ProfilePageState extends State<ProfilePage> {
   String? _fullName;
   String _phone = '—';
+  List<String> _additionalPhones = [];
+  bool _hasPendingPhoneRequest = false;
   String? _email;
   String? _avatarUrl;
   bool _isSpecialist = false;
@@ -35,6 +37,16 @@ class _ProfilePageState extends State<ProfilePage> {
 
   String get _currentLang => LanguageController.instance.currentLanguage.code;
   String _t(String key) => AppDictionary.translate(key, _currentLang);
+
+  List<String> get _allPhones {
+    final list = <String>[if (_phone.isNotEmpty && _phone != '—') _phone];
+    for (final p in _additionalPhones) {
+      if (p.isNotEmpty && !list.contains(p)) {
+        list.add(p);
+      }
+    }
+    return list.isNotEmpty ? list : [_phone];
+  }
 
   @override
   void initState() {
@@ -68,6 +80,8 @@ class _ProfilePageState extends State<ProfilePage> {
         int expYears = 0;
         String? bio;
         String? workingHours;
+        List<String> addPhones = [];
+        bool hasPendingReq = false;
 
         if (isSpec) {
           try {
@@ -91,7 +105,18 @@ class _ProfilePageState extends State<ProfilePage> {
               expYears = match.experienceYears;
               bio = match.bio;
               workingHours = match.workingHours;
+              addPhones = match.additionalPhones;
             }
+
+            try {
+              final statusRes = await sl<DioClient>().instance.get(
+                '/auth/phone-change-request/status',
+                queryParameters: {'phone': phone},
+              );
+              if (statusRes.data != null && statusRes.data['hasPending'] == true) {
+                hasPendingReq = true;
+              }
+            } catch (_) {}
           } catch (_) {}
         }
 
@@ -99,6 +124,8 @@ class _ProfilePageState extends State<ProfilePage> {
           setState(() {
             _fullName = name?.toString();
             _phone = phone.toString();
+            _additionalPhones = addPhones;
+            _hasPendingPhoneRequest = hasPendingReq;
             _email = email?.toString();
             _avatarUrl = avatar?.toString();
             _isSpecialist = isSpec;
@@ -318,6 +345,216 @@ class _ProfilePageState extends State<ProfilePage> {
                 ],
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showChangePhoneModal() {
+    final primaryPhoneController = TextEditingController(text: _phone != '—' ? _phone : '');
+    final List<TextEditingController> addPhoneControllers = _additionalPhones
+        .map((p) => TextEditingController(text: p))
+        .toList();
+    bool isSubmitting = false;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setBottomSheetState) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE0E0EC),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(Icons.phone_android_rounded, color: AppColors.primary, size: 24),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _currentLang == 'hy' ? 'Փոխել հեռախոսահամարները' : 'Change Phone Numbers',
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              _currentLang == 'hy' ? 'Մուտքագրեք նոր հեռախոսահամարները' : 'Enter your new phone numbers',
+                              style: const TextStyle(fontSize: 12, color: Color(0xFF7A7A90)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  TextField(
+                    controller: primaryPhoneController,
+                    keyboardType: TextInputType.phone,
+                    decoration: InputDecoration(
+                      labelText: _currentLang == 'hy' ? 'Հիմնական հեռախոսահամար *' : 'Primary Phone Number *',
+                      prefixIcon: const Icon(Icons.phone_outlined, color: AppColors.primary),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  for (int i = 0; i < addPhoneControllers.length; i++) ...[
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: addPhoneControllers[i],
+                            keyboardType: TextInputType.phone,
+                            decoration: InputDecoration(
+                              labelText: _currentLang == 'hy' ? 'Լրացուցիչ համար ${i + 1}' : 'Additional Phone ${i + 1}',
+                              prefixIcon: const Icon(Icons.phone_paused_outlined, color: AppColors.primary),
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.delete_outline, color: Colors.red),
+                          onPressed: () {
+                            setBottomSheetState(() {
+                              addPhoneControllers.removeAt(i);
+                            });
+                          },
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      setBottomSheetState(() {
+                        addPhoneControllers.add(TextEditingController());
+                      });
+                    },
+                    icon: const Icon(Icons.add_call, size: 18),
+                    label: Text(_currentLang == 'hy' ? 'Ավելացնել հեռախոսահամար' : 'Add Phone Number'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.primary,
+                      side: const BorderSide(color: AppColors.primary),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 52,
+                    child: ElevatedButton(
+                      onPressed: isSubmitting
+                          ? null
+                          : () async {
+                              final newPrimary = primaryPhoneController.text.trim();
+                              if (newPrimary.isEmpty) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(_currentLang == 'hy' ? 'Հիմնական հեռախոսահամարը պարտադիր է' : 'Primary phone number is required'),
+                                    backgroundColor: Colors.red,
+                                  ),
+                                );
+                                return;
+                              }
+
+                              setBottomSheetState(() => isSubmitting = true);
+
+                              final addPhonesList = addPhoneControllers
+                                  .map((c) => c.text.trim())
+                                  .where((t) => t.isNotEmpty)
+                                  .toList();
+
+                              try {
+                                final response = await sl<DioClient>().instance.post(
+                                  '/auth/phone-change-request',
+                                  data: {
+                                    'currentPhone': _phone,
+                                    'newPrimaryPhone': newPrimary,
+                                    'newAdditionalPhones': addPhonesList,
+                                  },
+                                );
+
+                                if (mounted) {
+                                  Navigator.pop(ctx);
+                                  setState(() {
+                                    _hasPendingPhoneRequest = true;
+                                  });
+                                  final msg = response.data?['message'] ??
+                                      (_currentLang == 'hy'
+                                          ? 'Ձեր փոփոխությունը ուղարկվել է ադմինիստրատորին և սպասվում է հաստատման, երբ որ հաստատվի, այն ժամանակ էլ տվյալները կփոխվեն ու ցուցադրվեն:'
+                                          : 'Your request has been sent to admin and is awaiting approval.');
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(msg),
+                                      backgroundColor: Colors.green,
+                                      duration: const Duration(seconds: 5),
+                                    ),
+                                  );
+                                }
+                              } catch (e) {
+                                setBottomSheetState(() => isSubmitting = false);
+                                String errMsg = e.toString();
+                                if (e is DioException && e.response?.data != null && e.response?.data['message'] != null) {
+                                  errMsg = e.response?.data['message'];
+                                }
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(errMsg),
+                                      backgroundColor: Colors.red,
+                                    ),
+                                  );
+                                }
+                              }
+                            },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      ),
+                      child: isSubmitting
+                          ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5))
+                          : Text(
+                              _currentLang == 'hy' ? 'ՈՒՂԱՐԿԵԼ ՀԱՅՏԸ' : 'SUBMIT REQUEST',
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
+                            ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -706,7 +943,7 @@ class _ProfilePageState extends State<ProfilePage> {
                                   const Icon(Icons.phone_outlined, size: 14, color: AppColors.primary),
                                   const SizedBox(width: 6),
                                   Text(
-                                    _phone,
+                                    _allPhones.join(', '),
                                     style: const TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w600,
@@ -923,6 +1160,32 @@ class _ProfilePageState extends State<ProfilePage> {
                     ),
                   ),
 
+                  if (_hasPendingPhoneRequest)
+                    Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(top: 14),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFF7E6),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFFFD591)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.hourglass_top_rounded, color: Color(0xFFFA8C16), size: 22),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              _currentLang == 'hy'
+                                  ? 'Ձեր փոփոխությունը ուղարկվել է ադմինիստրատորին և սպասվում է հաստատման, երբ որ հաստատվի, այն ժամանակ էլ տվյալները կփոխվեն ու ցուցադրվեն:'
+                                  : 'Your request has been sent to admin and is awaiting approval.',
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF873800), height: 1.3),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
                   // SECTION 1: SECURITY AND HELP
                   _buildSectionHeader(_t('securityAndHelp')),
                   Container(
@@ -940,6 +1203,14 @@ class _ProfilePageState extends State<ProfilePage> {
                     ),
                     child: Column(
                       children: [
+                        if (_isSpecialist) ...[
+                          _buildMenuItem(
+                            icon: Icons.phone_android_rounded,
+                            title: _currentLang == 'hy' ? 'Փոխել հեռախոսահամարը' : 'Change Phone Number',
+                            onTap: _showChangePhoneModal,
+                          ),
+                          const Divider(height: 1, thickness: 1, color: Color(0xFFF4F4F8), indent: 68),
+                        ],
                         _buildMenuItem(
                           icon: Icons.key_rounded,
                           title: _t('changePassword'),

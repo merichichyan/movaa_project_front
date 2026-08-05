@@ -318,7 +318,7 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
                     width: 88,
                     height: 88,
                     decoration: BoxDecoration(
-                      color: const Color(0xFF6E4AFF).withOpacity(0.10),
+                      color: const Color(0xFF6E4AFF).withValues(alpha: 0.10),
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(
@@ -375,7 +375,7 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF6E4AFF).withOpacity(0.25),
+            color: const Color(0xFF6E4AFF)..withValues(alpha: 0.25),
             blurRadius: 16,
             offset: const Offset(0, 6),
           ),
@@ -387,28 +387,35 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.2),
-                      shape: BoxShape.circle,
+              Expanded(
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.2),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.calendar_month_rounded, color: Colors.white, size: 22),
                     ),
-                    child: const Icon(Icons.calendar_month_rounded, color: Colors.white, size: 22),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    _tr('Իմ Ամրագրումները', 'My Bookings', 'Мои Записи'),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: -0.3,
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        _tr('Իմ Ամրագրումները', 'My Bookings', 'Мои Записи'),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: -0.3,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
+              const SizedBox(width: 8),
 
               // Language Selector Menu
               ValueListenableBuilder<Locale>(
@@ -440,7 +447,7 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.2),
+                        color: Colors.white.withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Row(
@@ -468,14 +475,19 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                _tr('Բոլոր այցելություններն ու ամրագրումները', 'All your visits & schedules', 'Все ваши записи и визиты'),
-                style: TextStyle(color: Colors.white.withOpacity(0.9), fontSize: 12),
+              Expanded(
+                child: Text(
+                  _tr('Բոլոր այցելություններն ու ամրագրումները', 'All your visits & schedules', 'Все ваши записи и визиты'),
+                  style: TextStyle(color: Colors.white..withValues(alpha: 0.9), fontSize: 12),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.2),
+                  color: Colors.white.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
@@ -647,7 +659,7 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
           boxShadow: isSelected
               ? [
                   BoxShadow(
-                    color: activeColor.withOpacity(0.25),
+                    color: activeColor.withValues(alpha: 0.25),
                     blurRadius: 8,
                     offset: const Offset(0, 3),
                   ),
@@ -671,7 +683,7 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
-                color: isSelected ? Colors.white.withOpacity(0.25) : const Color(0xFFE5E7EB),
+                color: isSelected ? Colors.white.withValues(alpha: 0.25) : const Color(0xFFE5E7EB),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text(
@@ -757,14 +769,14 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: isToday ? const Color(0xFF10B981).withOpacity(0.5) : const Color(0xFFF3F4F6),
+          color: isToday ? const Color(0xFF10B981).withValues(alpha: 0.5) : const Color(0xFFF3F4F6),
           width: isToday ? 1.5 : 1,
         ),
         boxShadow: [
           BoxShadow(
             color: isToday
-                ? const Color(0xFF10B981).withOpacity(0.08)
-                : Colors.black.withOpacity(0.03),
+                ? const Color(0xFF10B981).withValues(alpha: 0.08)
+                : Colors.black.withValues(alpha: 0.03),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -1131,7 +1143,7 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFFFF4D4D),
                           elevation: 0,
-                          shadowColor: const Color(0xFFFF4D4D).withOpacity(0.3),
+                          shadowColor: const Color(0xFFFF4D4D).withValues(alpha: 0.3),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
                           ),
