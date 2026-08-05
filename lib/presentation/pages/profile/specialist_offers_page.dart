@@ -365,7 +365,7 @@ class _SpecialistOffersPageState extends State<SpecialistOffersPage> with Single
                     final effectiveSalonId = (selectedSalonId != null && _salons.any((s) => (s['id'] ?? s['Id'])?.toString() == selectedSalonId)) ? selectedSalonId : null;
                     return DropdownButtonFormField<String?>(
                       isExpanded: true,
-                      value: effectiveSalonId,
+                      initialValue: effectiveSalonId,
                       decoration: _fieldDecoration(
                         _tr('Ընտրել Սրահ', 'Select Salon', 'Выбрать Салон'),
                         icon: Icons.storefront_rounded,
