@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../core/network/dio_client.dart';
 import '../../../core/l10n/app_dictionary.dart';
 import '../../../core/l10n/language_controller.dart';
@@ -11,6 +12,8 @@ import '../login/login_page.dart';
 import '../../../core/di/injection_container.dart';
 import '../../../features/home/data/datasources/home_remote_datasource.dart';
 import '../../../features/home/data/models/specialist_model.dart';
+import '../../../features/home/data/models/social_link_model.dart';
+import '../../../core/utils/social_helper.dart';
 import 'privacy_security_page.dart';
 import 'help_support_page.dart';
 import 'specialist_offers_page.dart';
@@ -39,6 +42,7 @@ class _ProfilePageState extends State<ProfilePage> {
   String? _bio;
   String? _workingHours;
   SpecialistModel? _matchedSpecialist;
+  List<SocialLinkModel> _socialLinks = [];
   bool _isLoading = true;
 
   String get _currentLang => LanguageController.instance.currentLanguage.code;
@@ -177,6 +181,18 @@ class _ProfilePageState extends State<ProfilePage> {
               bio = match.bio;
               workingHours = match.workingHours;
               addPhones = match.additionalPhones;
+              // Load social links
+              try {
+                final socialRes = await sl<DioClient>().instance.get(
+                  '/specialists/${match.id}/social-links',
+                );
+                if (socialRes.data is List) {
+                  final links = (socialRes.data as List)
+                      .map((e) => SocialLinkModel.fromJson(Map<String, dynamic>.from(e as Map)))
+                      .toList();
+                  if (mounted) setState(() => _socialLinks = links);
+                }
+              } catch (_) {}
             }
 
             try {
@@ -495,6 +511,321 @@ class _ProfilePageState extends State<ProfilePage> {
                 ],
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ─── SOCIAL LINKS MANAGER ─────────────────────────────────────────────────
+
+  void _showSocialLinksManager() {
+    if (_matchedSpecialist == null) return;
+    final specialistId = _matchedSpecialist!.id;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setSheet) => DraggableScrollableSheet(
+          initialChildSize: 0.65,
+          minChildSize: 0.4,
+          maxChildSize: 0.9,
+          builder: (_, scrollController) => Container(
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+            ),
+            child: Column(
+              children: [
+                const SizedBox(height: 10),
+                Container(
+                  width: 40, height: 4,
+                  decoration: BoxDecoration(color: const Color(0xFFE0E0EC), borderRadius: BorderRadius.circular(2)),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(Icons.share_rounded, color: AppColors.primary, size: 20),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          _tr('Սոց. ցանցեր', 'Social Media', 'Соцсети'),
+                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                        ),
+                      ),
+                      TextButton.icon(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _showAddSocialLinkSheet(specialistId, onAdded: (link) {
+                            setState(() => _socialLinks.add(link));
+                          });
+                        },
+                        icon: const Icon(Icons.add_rounded, size: 18),
+                        label: Text(_tr('Ավելացնել', 'Add', 'Добавить')),
+                        style: TextButton.styleFrom(foregroundColor: AppColors.primary),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Expanded(
+                  child: _socialLinks.isEmpty
+                      ? Center(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.share_rounded, size: 48, color: AppColors.primary.withValues(alpha: 0.3)),
+                              const SizedBox(height: 12),
+                              Text(
+                                _tr('Սոց. հղումներ չկան', 'No social links yet', 'Нет ссылок'),
+                                style: const TextStyle(color: Color(0xFF8C8CA1), fontWeight: FontWeight.w600),
+                              ),
+                            ],
+                          ),
+                        )
+                      : ListView.separated(
+                          controller: scrollController,
+                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                          itemCount: _socialLinks.length,
+                          separatorBuilder: (_, __) => const SizedBox(height: 8),
+                          itemBuilder: (_, i) {
+                            final link = _socialLinks[i];
+                            final color = SocialHelper.getBrandColor(link.platform);
+                            return Container(
+                              decoration: BoxDecoration(
+                                color: color.withValues(alpha: 0.07),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: color.withValues(alpha: 0.2)),
+                              ),
+                              child: ListTile(
+                                leading: Container(
+                                  width: 38, height: 38,
+                                  decoration: BoxDecoration(color: color.withValues(alpha: 0.15), shape: BoxShape.circle),
+                                  child: Icon(SocialHelper.getIconData(link.platform), color: color, size: 20),
+                                ),
+                                title: Text(
+                                  SocialHelper.getDisplayName(link.platform),
+                                  style: TextStyle(fontWeight: FontWeight.bold, color: color, fontSize: 14),
+                                ),
+                                subtitle: Text(
+                                  link.url,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 11, color: Color(0xFF8C8CA1)),
+                                ),
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    IconButton(
+                                      icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                                      color: color,
+                                      onPressed: () => launchUrl(Uri.parse(link.url), mode: LaunchMode.externalApplication),
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                                      color: Colors.redAccent,
+                                      onPressed: () async {
+                                        try {
+                                          await sl<DioClient>().instance.delete(
+                                            '/specialists/$specialistId/social-links/${link.id}',
+                                          );
+                                          setState(() => _socialLinks.removeWhere((l) => l.id == link.id));
+                                          setSheet(() {});
+                                        } catch (_) {
+                                          if (mounted) {
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              SnackBar(content: Text(_tr('Սխալ. Կրկին փորձեք', 'Error. Try again', 'Ошибка. Попробуйте снова'))),
+                                            );
+                                          }
+                                        }
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                ),
+                const SizedBox(height: 16),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showAddSocialLinkSheet(String specialistId, {required void Function(SocialLinkModel) onAdded}) {
+    final urlController = TextEditingController();
+    SocialPlatform? detectedPlatform;
+    bool isSubmitting = false;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setSheet) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40, height: 4,
+                    decoration: BoxDecoration(color: const Color(0xFFE0E0EC), borderRadius: BorderRadius.circular(2)),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  _tr('Ավելացնել սոց. հղում', 'Add Social Link', 'Добавить ссылку'),
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                ),
+                const SizedBox(height: 16),
+                // Platform row
+                if (detectedPlatform != null) ...
+                  [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: SocialHelper.getBrandColor(detectedPlatform!).withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(SocialHelper.getIconData(detectedPlatform!), color: SocialHelper.getBrandColor(detectedPlatform!), size: 18),
+                          const SizedBox(width: 8),
+                          Text(
+                            SocialHelper.getDisplayName(detectedPlatform!),
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: SocialHelper.getBrandColor(detectedPlatform!),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                // Platform chips
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: SocialPlatform.values.map((p) {
+                    final selected = detectedPlatform == p;
+                    final color = SocialHelper.getBrandColor(p);
+                    return GestureDetector(
+                      onTap: () => setSheet(() => detectedPlatform = p),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: selected ? color.withValues(alpha: 0.15) : const Color(0xFFF4F4FA),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: selected ? color : Colors.transparent),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(SocialHelper.getIconData(p), color: selected ? color : const Color(0xFF8C8CA1), size: 14),
+                            const SizedBox(width: 4),
+                            Text(
+                              SocialHelper.getDisplayName(p),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+                                color: selected ? color : const Color(0xFF8C8CA1),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: urlController,
+                  keyboardType: TextInputType.url,
+                  decoration: InputDecoration(
+                    hintText: 'https://instagram.com/yourname',
+                    labelText: _tr('Հղում', 'URL Link', 'Ссылка'),
+                    prefixIcon: const Icon(Icons.link_rounded, color: AppColors.primary),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: const BorderSide(color: AppColors.primary, width: 2),
+                    ),
+                  ),
+                  onChanged: (val) {
+                    final detected = SocialHelper.detectPlatform(val);
+                    setSheet(() => detectedPlatform = detected);
+                  },
+                ),
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: ElevatedButton(
+                    onPressed: isSubmitting ? null : () async {
+                      final rawUrl = urlController.text.trim();
+                      if (rawUrl.isEmpty) return;
+                      setSheet(() => isSubmitting = true);
+                      try {
+                        final platform = detectedPlatform != null ? SocialHelper.platformToString(detectedPlatform!) : null;
+                        final res = await sl<DioClient>().instance.post(
+                          '/specialists/$specialistId/social-links',
+                          data: {
+                            'url': rawUrl,
+                            if (platform != null) 'platform': platform,
+                          },
+                        );
+                        if (res.data != null) {
+                          final newLink = SocialLinkModel.fromJson(Map<String, dynamic>.from(res.data as Map));
+                          Navigator.pop(ctx);
+                          onAdded(newLink);
+                        }
+                      } catch (e) {
+                        setSheet(() => isSubmitting = false);
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(_tr('Սխալ. Ստուգեք հղումը', 'Error. Check the URL', 'Ошибка. Проверьте URL'))),
+                          );
+                        }
+                      }
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    ),
+                    child: isSubmitting
+                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        : Text(
+                            _tr('Ավելացնել', 'Add Link', 'Добавить'),
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+                          ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1309,6 +1640,127 @@ class _ProfilePageState extends State<ProfilePage> {
                                 ],
                               ),
                             ),
+
+                          // ── SOCIAL LINKS SECTION ──
+                          const SizedBox(height: 4),
+                          Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF8F7FF),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: AppColors.primary.withValues(alpha: 0.12)),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(8),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.primary.withValues(alpha: 0.12),
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: const Icon(Icons.share_rounded, color: AppColors.primary, size: 18),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        _tr('Սոց. ցանցեր', 'Social Media', 'Соцсети').toUpperCase(),
+                                        style: const TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFF8C8CA1),
+                                          letterSpacing: 0.5,
+                                        ),
+                                      ),
+                                    ),
+                                    GestureDetector(
+                                      onTap: _showSocialLinksManager,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.primary.withValues(alpha: 0.12),
+                                          borderRadius: BorderRadius.circular(10),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(Icons.edit_rounded, color: AppColors.primary, size: 13),
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              _tr('Խմբ.', 'Edit', 'Ред.'),
+                                              style: const TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w700,
+                                                color: AppColors.primary,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                if (_socialLinks.isNotEmpty) ...[
+                                  const SizedBox(height: 12),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    children: _socialLinks.map((link) {
+                                      final color = SocialHelper.getBrandColor(link.platform);
+                                      return GestureDetector(
+                                        onTap: () => launchUrl(Uri.parse(link.url), mode: LaunchMode.externalApplication),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                                          decoration: BoxDecoration(
+                                            color: color.withValues(alpha: 0.12),
+                                            borderRadius: BorderRadius.circular(20),
+                                            border: Border.all(color: color.withValues(alpha: 0.3)),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(SocialHelper.getIconData(link.platform), color: color, size: 16),
+                                              const SizedBox(width: 6),
+                                              Text(
+                                                SocialHelper.getDisplayName(link.platform),
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: color,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      );
+                                    }).toList(),
+                                  ),
+                                ] else ...[
+                                  const SizedBox(height: 10),
+                                  GestureDetector(
+                                    onTap: _showSocialLinksManager,
+                                    child: Row(
+                                      children: [
+                                        Icon(Icons.add_circle_outline_rounded, color: AppColors.primary.withValues(alpha: 0.5), size: 16),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          _tr('Ավելացնել սոց. հղում', 'Add social link', 'Добавить ссылку'),
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: AppColors.primary.withValues(alpha: 0.6),
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+
                         ],
                       ],
                     ),

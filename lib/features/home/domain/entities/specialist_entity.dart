@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:equatable/equatable.dart';
+import '../../data/models/social_link_model.dart';
 
 class SpecialistEntity extends Equatable {
   final String id;
@@ -55,6 +56,16 @@ class SpecialistEntity extends Equatable {
   String get workplacesJson => rawJson['workplacesJson']?.toString() ?? rawJson['WorkplacesJson']?.toString() ?? '[]';
 
   String get additionalPhonesJson => rawJson['additionalPhonesJson']?.toString() ?? rawJson['AdditionalPhonesJson']?.toString() ?? '[]';
+
+  List<SocialLinkModel> get socialLinks {
+    try {
+      final rawList = rawJson['socialLinks'] ?? rawJson['SocialLinks'];
+      if (rawList is List) {
+        return rawList.map((e) => SocialLinkModel.fromJson(Map<String, dynamic>.from(e as Map))).toList();
+      }
+    } catch (_) {}
+    return [];
+  }
 
   List<String> get additionalPhones {
     try {
