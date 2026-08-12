@@ -14,6 +14,8 @@ import '../../../features/home/data/models/specialist_model.dart';
 import 'privacy_security_page.dart';
 import 'help_support_page.dart';
 import 'specialist_offers_page.dart';
+import '../../../core/widgets/full_screen_image_viewer.dart';
+import '../../../core/utils/image_picker_helper.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -223,10 +225,22 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Widget _buildAvatar() {
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        Container(
+    return GestureDetector(
+      onTap: () {
+        if (_avatarUrl != null && _avatarUrl!.trim().isNotEmpty) {
+          FullScreenImageViewer.show(
+            context,
+            imageUrl: _avatarUrl!,
+            title: _fullName,
+          );
+        }
+      },
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Container(
           width: 92,
           height: 92,
           decoration: BoxDecoration(
@@ -264,25 +278,83 @@ class _ProfilePageState extends State<ProfilePage> {
         Positioned(
           bottom: 2,
           right: 2,
-          child: Container(
-            padding: const EdgeInsets.all(7),
-            decoration: BoxDecoration(
-              color: AppColors.primary,
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.white, width: 2.5),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.primary.withValues(alpha: 0.3),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
+          child: GestureDetector(
+            onTap: _pickAndUpdateAvatar,
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: Container(
+                padding: const EdgeInsets.all(7),
+                decoration: BoxDecoration(
+                  color: AppColors.primary,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 2.5),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.primary.withValues(alpha: 0.3),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
                 ),
-              ],
+                child: const Icon(Icons.camera_alt_rounded, color: Colors.white, size: 13),
+              ),
             ),
-            child: const Icon(Icons.camera_alt_rounded, color: Colors.white, size: 13),
           ),
         ),
       ],
-    );
+    ),
+  ),
+);
+  }
+
+  Future<void> _pickAndUpdateAvatar() async {
+    try {
+      final base64Image = await ImagePickerHelper.pickImageAsBase64();
+      if (base64Image == null || base64Image.isEmpty) return;
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(_tr('Նկարը թարմացվում է...', 'Updating photo...', 'Обновление фото...')),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+
+      final response = await sl<DioClient>().instance.post(
+        '/auth/update-avatar',
+        data: {
+          'phone': _phone,
+          'avatarUrl': base64Image,
+        },
+      );
+
+      if (response.statusCode == 200 && response.data != null) {
+        final newUrl = response.data['avatarUrl']?.toString() ?? base64Image;
+        if (mounted) {
+          setState(() {
+            _avatarUrl = newUrl;
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(_tr('Նկարը հաջողությամբ թարմացվեց', 'Photo updated successfully', 'Фото успешно обновлено')),
+              backgroundColor: AppColors.success,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error updating photo: $e'),
+            backgroundColor: AppColors.error,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
   }
 
   void _handleLogout() {
