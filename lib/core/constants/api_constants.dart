@@ -6,6 +6,7 @@ class ApiConstants {
   static const String registerSpecialist = '/auth/register/specialist';
   static const String registerSalon = '/auth/register/salon';
   static const String activateSpecialist = '/auth/activate-specialist';
+  static const String activateSalon = '/auth/activate-salon';
   static const String selectRole = '/auth/select-role';
 
   // Salons Endpoints

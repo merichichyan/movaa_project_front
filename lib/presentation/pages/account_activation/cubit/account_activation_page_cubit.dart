@@ -12,10 +12,15 @@ class AccountActivationPageCubit extends Cubit<AccountActivationPageState> {
     required String phone,
     required String email,
     required String password,
+    bool isSalon = false,
   }) async {
     emit(AccountActivationPageLoading());
     try {
-      await authRemoteDataSource.activateSpecialist(phone, email, password);
+      if (isSalon) {
+        await authRemoteDataSource.activateSalon(phone, email, password);
+      } else {
+        await authRemoteDataSource.activateSpecialist(phone, email, password);
+      }
       emit(AccountActivationPageSuccess());
     } catch (e) {
       final msg = e.toString().contains('message')

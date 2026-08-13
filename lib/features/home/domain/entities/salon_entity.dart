@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:equatable/equatable.dart';
 
 class SalonEntity extends Equatable {
@@ -25,6 +26,30 @@ class SalonEntity extends Equatable {
   final String? descriptionRu;
   final String? category;
   final Map<String, dynamic> rawJson;
+
+  String? get phoneNumber => phone;
+  String? get ownerPhoneNumber =>
+      rawJson['ownerPhoneNumber']?.toString() ??
+      rawJson['ownerPhone']?.toString() ??
+      rawJson['OwnerPhoneNumber']?.toString() ??
+      rawJson['OwnerPhone']?.toString();
+  String? get workingHours =>
+      rawJson['workingHours']?.toString() ?? rawJson['WorkingHours']?.toString();
+
+  String get additionalPhonesJson =>
+      rawJson['additionalPhonesJson']?.toString() ??
+      rawJson['AdditionalPhonesJson']?.toString() ??
+      '[]';
+
+  List<String> get additionalPhones {
+    try {
+      if (additionalPhonesJson.isEmpty || additionalPhonesJson == '[]') return [];
+      final List parsed = jsonDecode(additionalPhonesJson);
+      return parsed.map((e) => e.toString()).toList();
+    } catch (_) {
+      return [];
+    }
+  }
 
   const SalonEntity({
     required this.id,

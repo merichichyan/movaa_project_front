@@ -96,12 +96,31 @@ class _SpecialistOffersPageState extends State<SpecialistOffersPage> with Single
     setState(() => _isLoading = true);
     try {
       final specId = widget.specialistData['id'] ?? widget.specialistData['Id'];
-      final response = await sl<DioClient>().get('/offers', queryParameters: {
-        'activeOnly': false,
-        if (specId != null) 'specialistId': specId,
-      });
+      final salonId = widget.specialistData['salonId'] ?? widget.specialistData['organizationId'] ?? widget.specialistData['SalonId'];
+      final salonName = (widget.specialistData['salonName'] ?? widget.specialistData['name'])?.toString().trim().toLowerCase();
+
+      final response = await sl<DioClient>().get('/offers', queryParameters: {'activeOnly': false});
       if (response.statusCode == 200 && response.data is List) {
-        setState(() { _offers = response.data; _isLoading = false; });
+        List rawList = response.data;
+        if (salonId != null || salonName != null || specId != null) {
+          final filtered = rawList.where((o) {
+            final oSalonId = (o['salonId'] ?? o['organizationId'] ?? o['salon']?['id'])?.toString().toLowerCase();
+            final oSalonName = (o['salonName'] ?? o['salon']?['name'])?.toString().trim().toLowerCase();
+            final oSpecId = (o['specialistId'] ?? o['specialist']?['id'])?.toString().toLowerCase();
+
+            if (specId != null && oSpecId != null && oSpecId == specId.toString().toLowerCase()) return true;
+            if (salonId != null && oSalonId != null && oSalonId == salonId.toString().toLowerCase()) return true;
+            if (salonName != null && salonName.isNotEmpty && oSalonName != null && oSalonName.isNotEmpty) {
+              if (oSalonName.contains(salonName) || salonName.contains(oSalonName)) return true;
+            }
+            return false;
+          }).toList();
+
+          if (filtered.isNotEmpty) {
+            rawList = filtered;
+          }
+        }
+        setState(() { _offers = rawList; _isLoading = false; });
       } else {
         setState(() => _isLoading = false);
       }

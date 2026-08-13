@@ -54,7 +54,7 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
     try {
       final userData = await AuthTokenService.getUserData();
       final role = (userData?['role'] ?? '').toString().toLowerCase();
-      final isSpecRole = role == 'specialist' || (userData?['isSpecialist'] == true);
+      final isSpecRole = role == 'specialist' || role == 'salon' || role == 'organization' || (userData?['isSpecialist'] == true) || (userData?['isSalon'] == true);
 
       String specialistId = userData?['specialistId']?.toString() ?? userData?['id']?.toString() ?? userData?['userId']?.toString() ?? '';
       String userEmail = (userData?['email'] ?? '').toString().trim().toLowerCase();

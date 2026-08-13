@@ -37,11 +37,14 @@ class _ProfilePageState extends State<ProfilePage> {
   String? _email;
   String? _avatarUrl;
   bool _isSpecialist = false;
+  bool _isSalon = false;
+  Map<String, dynamic> _userData = {};
   String? _jobTitle;
   int _experienceYears = 0;
   String? _bio;
   String? _workingHours;
   SpecialistModel? _matchedSpecialist;
+  String? _salonId;
   List<SocialLinkModel> _socialLinks = [];
   bool _isLoading = true;
 
@@ -147,7 +150,9 @@ class _ProfilePageState extends State<ProfilePage> {
         final avatar = userData['avatarUrl'] ?? userData['logoUrl'];
         final role = (userData['role'] ?? '').toString().toLowerCase();
 
-        bool isSpec = role == 'specialist';
+        bool isSalon = role == 'salon' || role == 'organization' || (userData['isSalon'] == true);
+        bool isSpec = role == 'specialist' || (userData['isSpecialist'] == true);
+        bool isProvider = isSpec || isSalon;
         String? jobTitle;
         int expYears = 0;
         String? bio;
@@ -158,29 +163,65 @@ class _ProfilePageState extends State<ProfilePage> {
         bool hasRejectedReq = false;
         String? rejNote;
 
-        if (isSpec) {
+        String? salonId;
+        if (isSalon) {
+          try {
+            final salons = await sl<HomeRemoteDataSource>().getSalons(forceRefresh: true);
+            final userPhoneClean = phone.toString().replaceAll(RegExp(r'\D'), '');
+            final userEmailClean = (email ?? '').toString().trim().toLowerCase();
+
+            for (final sln in salons) {
+              final slnPhoneClean = (sln.phone ?? '').replaceAll(RegExp(r'\D'), '');
+              final slnOwnerPhoneClean = (sln.ownerPhoneNumber ?? '').replaceAll(RegExp(r'\D'), '');
+              final slnEmailClean = (sln.rawJson['email'] ?? sln.email ?? '').toString().trim().toLowerCase();
+              if ((userPhoneClean.isNotEmpty && (slnPhoneClean.contains(userPhoneClean) || slnOwnerPhoneClean.contains(userPhoneClean))) ||
+                  (userEmailClean.isNotEmpty && slnEmailClean == userEmailClean)) {
+                jobTitle = (sln.category ?? '').isNotEmpty ? sln.category : 'Գեղեցկության սրահ';
+                bio = sln.description;
+                workingHours = sln.workingHours;
+                salonId = sln.id;
+                if (addPhones.isEmpty) addPhones = sln.additionalPhones;
+                break;
+              }
+            }
+          } catch (_) {}
+
+          salonId ??= (userData['id'] ?? userData['organizationId'] ?? userData['salonId'])?.toString();
+          if (salonId != null && salonId.isNotEmpty) {
+            _loadSalonSocialLinks(salonId);
+          }
+        }
+
+        if (isSpec || isSalon) {
           try {
             final specialists = await sl<HomeRemoteDataSource>().getSpecialists(forceRefresh: true);
             final userPhoneClean = phone.toString().replaceAll(RegExp(r'\D'), '');
             final userEmailClean = (email ?? '').toString().trim().toLowerCase();
+            final userOrgId = (userData['id'] ?? userData['organizationId'] ?? userData['salonId'])?.toString().toLowerCase();
+            final userOrgName = (userData['name'] ?? userData['fullName'] ?? name ?? _fullName)?.toString().trim().toLowerCase();
 
             for (final sp in specialists) {
               final spPhoneClean = (sp.phone ?? '').replaceAll(RegExp(r'\D'), '');
               final spAddPhonesClean = sp.additionalPhones.map((p) => p.replaceAll(RegExp(r'\D'), '')).toList();
               final spEmailClean = (sp.rawJson['email'] ?? '').toString().trim().toLowerCase();
+              final spSalonId = (sp.salonId ?? sp.rawJson['salonId'] ?? sp.rawJson['organizationId'])?.toString().toLowerCase();
+              final spSalonName = (sp.salonName ?? sp.rawJson['salonName'])?.toString().trim().toLowerCase();
+
               if ((userPhoneClean.isNotEmpty && (spPhoneClean.contains(userPhoneClean) || spAddPhonesClean.any((p) => p.contains(userPhoneClean)))) ||
-                  (userEmailClean.isNotEmpty && spEmailClean == userEmailClean)) {
+                  (userEmailClean.isNotEmpty && spEmailClean == userEmailClean) ||
+                  (isSalon && userOrgId != null && spSalonId != null && spSalonId == userOrgId) ||
+                  (isSalon && userOrgName != null && spSalonName != null && spSalonName == userOrgName)) {
                 match = sp;
                 break;
               }
             }
 
             if (match != null) {
-              jobTitle = match.jobTitle;
-              expYears = match.experienceYears;
-              bio = match.bio;
-              workingHours = match.workingHours;
-              addPhones = match.additionalPhones;
+              if (jobTitle == null) jobTitle = match.jobTitle;
+              if (expYears == 0) expYears = match.experienceYears;
+              if (bio == null || bio.isEmpty) bio = match.bio;
+              if (workingHours == null || workingHours.isEmpty) workingHours = match.workingHours;
+              if (addPhones.isEmpty) addPhones = match.additionalPhones;
               // Load social links
               try {
                 final socialRes = await sl<DioClient>().instance.get(
@@ -194,22 +235,24 @@ class _ProfilePageState extends State<ProfilePage> {
                 }
               } catch (_) {}
             }
+          } catch (_) {}
+        }
 
-            try {
-              final statusRes = await sl<DioClient>().instance.get(
-                '/auth/phone-change-request/status',
-                queryParameters: {'phone': phone},
-              );
-              if (statusRes.data != null) {
-                if (statusRes.data['hasPending'] == true) {
-                  hasPendingReq = true;
-                }
-                if (statusRes.data['hasRejected'] == true) {
-                  hasRejectedReq = true;
-                  rejNote = statusRes.data['rejectionNote']?.toString();
-                }
+        if (isProvider) {
+          try {
+            final statusRes = await sl<DioClient>().instance.get(
+              '/auth/phone-change-request/status',
+              queryParameters: {'phone': phone},
+            );
+            if (statusRes.data != null) {
+              if (statusRes.data['hasPending'] == true) {
+                hasPendingReq = true;
               }
-            } catch (_) {}
+              if (statusRes.data['hasRejected'] == true) {
+                hasRejectedReq = true;
+                rejNote = statusRes.data['rejectionNote']?.toString();
+              }
+            }
           } catch (_) {}
         }
 
@@ -223,12 +266,15 @@ class _ProfilePageState extends State<ProfilePage> {
             _rejectionNote = rejNote;
             _email = email?.toString();
             _avatarUrl = avatar?.toString();
-            _isSpecialist = isSpec;
+            _isSpecialist = isProvider;
+            _isSalon = isSalon;
+            _userData = userData;
             _jobTitle = jobTitle;
             _experienceYears = expYears;
             _bio = bio;
             _workingHours = workingHours;
             _matchedSpecialist = match;
+            _salonId = salonId;
             _isLoading = false;
           });
         }
@@ -517,11 +563,26 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
+  Future<void> _loadSalonSocialLinks(String salonId) async {
+    try {
+      final res = await sl<DioClient>().instance.get('/salons/$salonId/social-links');
+      if (res.data is List) {
+        final links = (res.data as List)
+            .map((e) => SocialLinkModel.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList();
+        if (mounted) setState(() => _socialLinks = links);
+      }
+    } catch (_) {}
+  }
+
   // ─── SOCIAL LINKS MANAGER ─────────────────────────────────────────────────
 
   void _showSocialLinksManager() {
-    if (_matchedSpecialist == null) return;
-    final specialistId = _matchedSpecialist!.id;
+    if (_matchedSpecialist == null && !_isSalon) return;
+    final entityId = _isSalon
+        ? (_userData['id'] ?? _userData['organizationId'] ?? _userData['salonId'] ?? '')
+        : (_matchedSpecialist?.id ?? '');
+    if (entityId.toString().isEmpty) return;
 
     showModalBottomSheet(
       context: context,
@@ -566,7 +627,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       TextButton.icon(
                         onPressed: () {
                           Navigator.pop(ctx);
-                          _showAddSocialLinkSheet(specialistId, onAdded: (link) {
+                          _showAddSocialLinkSheet(entityId.toString(), isSalon: _isSalon, onAdded: (link) {
                             setState(() => _socialLinks.add(link));
                           });
                         },
@@ -635,10 +696,14 @@ class _ProfilePageState extends State<ProfilePage> {
                                       icon: const Icon(Icons.delete_outline_rounded, size: 18),
                                       color: Colors.redAccent,
                                       onPressed: () async {
+                                        final targetId = _isSalon
+                                            ? (_salonId ?? entityId)
+                                            : (_matchedSpecialist?.id ?? entityId);
+                                        final path = _isSalon
+                                            ? '/salons/$targetId/social-links/${link.id}'
+                                            : '/specialists/$targetId/social-links/${link.id}';
                                         try {
-                                          await sl<DioClient>().instance.delete(
-                                            '/specialists/$specialistId/social-links/${link.id}',
-                                          );
+                                          await sl<DioClient>().instance.delete(path);
                                           setState(() => _socialLinks.removeWhere((l) => l.id == link.id));
                                           setSheet(() {});
                                         } catch (_) {
@@ -666,7 +731,7 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  void _showAddSocialLinkSheet(String specialistId, {required void Function(SocialLinkModel) onAdded}) {
+  void _showAddSocialLinkSheet(String entityId, {bool isSalon = false, required void Function(SocialLinkModel) onAdded}) {
     final urlController = TextEditingController();
     SocialPlatform? detectedPlatform;
     bool isSubmitting = false;
@@ -791,8 +856,14 @@ class _ProfilePageState extends State<ProfilePage> {
                       setSheet(() => isSubmitting = true);
                       try {
                         final platform = detectedPlatform != null ? SocialHelper.platformToString(detectedPlatform!) : null;
+                        final targetId = _isSalon
+                            ? (_salonId ?? entityId)
+                            : (_matchedSpecialist?.id ?? entityId);
+                        final path = _isSalon
+                            ? '/salons/$targetId/social-links'
+                            : '/specialists/$targetId/social-links';
                         final res = await sl<DioClient>().instance.post(
-                          '/specialists/$specialistId/social-links',
+                          path,
                           data: {
                             'url': rawUrl,
                             if (platform != null) 'platform': platform,
@@ -1354,20 +1425,6 @@ class _ProfilePageState extends State<ProfilePage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // PAGE TITLE
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 20),
-                    child: Text(
-                      _t('profile'),
-                      style: const TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
-                        letterSpacing: -0.5,
-                      ),
-                    ),
-                  ),
-
                   // USER PROFILE CARD
                   Container(
                     width: double.infinity,
@@ -1402,6 +1459,16 @@ class _ProfilePageState extends State<ProfilePage> {
                           Text(
                             _jobTitle!,
                             style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ] else if (_isSalon) ...[
+                          const SizedBox(height: 4),
+                          const Text(
+                            'Գեղեցկության Սրահ',
+                            style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
                               color: AppColors.primary,
@@ -1463,7 +1530,7 @@ class _ProfilePageState extends State<ProfilePage> {
                               ),
                           ],
                         ),
-                        if (_isSpecialist) ...[
+                        if (_isSpecialist || _isSalon) ...[
                           const SizedBox(height: 20),
                           const Divider(height: 1, color: Color(0xFFF0EFF5)),
                           const SizedBox(height: 20),
@@ -1560,9 +1627,15 @@ class _ProfilePageState extends State<ProfilePage> {
                                           final parts = entry.split(':');
                                           String salonName = entry;
                                           String? timeSlot;
-                                          if (parts.length >= 2 && !entry.startsWith('http')) {
+                                          
+                                          bool isTimeOnly = RegExp(r'^\d{1,2}$').hasMatch(parts[0].trim());
+                                          
+                                          if (parts.length >= 2 && !entry.startsWith('http') && !isTimeOnly) {
                                             salonName = parts[0].trim();
                                             timeSlot = parts.sublist(1).join(':').trim();
+                                          } else {
+                                            salonName = '';
+                                            timeSlot = entry;
                                           }
 
                                           return Padding(
@@ -1570,22 +1643,23 @@ class _ProfilePageState extends State<ProfilePage> {
                                             child: Column(
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: [
-                                                Text(
-                                                  salonName,
-                                                  style: const TextStyle(
-                                                    fontSize: 13,
-                                                    fontWeight: FontWeight.bold,
-                                                    color: AppColors.textPrimary,
+                                                if (salonName.isNotEmpty)
+                                                  Text(
+                                                    salonName,
+                                                    style: const TextStyle(
+                                                      fontSize: 13,
+                                                      fontWeight: FontWeight.bold,
+                                                      color: AppColors.textPrimary,
+                                                    ),
                                                   ),
-                                                ),
-                                                if (timeSlot != null && timeSlot.isNotEmpty) ...[
-                                                  const SizedBox(height: 2),
+                                                if (timeSlot.isNotEmpty) ...[
+                                                  if (salonName.isNotEmpty) const SizedBox(height: 2),
                                                   Text(
                                                     _formatTimeSlot(timeSlot),
-                                                    style: const TextStyle(
-                                                      fontSize: 12,
-                                                      fontWeight: FontWeight.w600,
-                                                      color: Color(0xFF6E6E85),
+                                                    style: TextStyle(
+                                                      fontSize: salonName.isNotEmpty ? 12 : 13,
+                                                      fontWeight: salonName.isNotEmpty ? FontWeight.w600 : FontWeight.bold,
+                                                      color: salonName.isNotEmpty ? const Color(0xFF6E6E85) : AppColors.textPrimary,
                                                     ),
                                                   ),
                                                 ],
@@ -1851,16 +1925,20 @@ class _ProfilePageState extends State<ProfilePage> {
                     ),
                     child: Column(
                       children: [
-                        if (_isSpecialist) ...[
+                        if (_isSpecialist || _isSalon) ...[
                           _buildMenuItem(
                             icon: Icons.local_offer_rounded,
                             title: _t('myOffers'),
                             onTap: () {
+                              final salonId = _isSalon
+                                  ? (_userData['id'] ?? _userData['organizationId'] ?? _userData['salonId'])
+                                  : _matchedSpecialist?.salonId;
                               final specData = {
-                                'id': _matchedSpecialist?.id,
-                                'name': _fullName ?? _matchedSpecialist?.name ?? 'Մասնագետ',
-                                'salonId': _matchedSpecialist?.salonId,
-                                'salonName': _matchedSpecialist?.salonName,
+                                'id': _isSalon ? null : _matchedSpecialist?.id,
+                                'name': _fullName ?? (_isSalon ? (_userData['name'] ?? 'Սրահ') : (_matchedSpecialist?.name ?? 'Մասնագետ')),
+                                'salonId': salonId,
+                                'organizationId': salonId,
+                                'salonName': _isSalon ? (_fullName ?? _userData['name']) : _matchedSpecialist?.salonName,
                               };
                               Navigator.push(
                                 context,

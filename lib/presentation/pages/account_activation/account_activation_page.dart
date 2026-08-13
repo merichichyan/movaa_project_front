@@ -31,6 +31,7 @@ class _AccountActivationPageContentState extends State<_AccountActivationPageCon
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
 
+  bool _isSalon = false;
   bool _isPasswordVisible = false;
   bool _isConfirmPasswordVisible = false;
 
@@ -51,6 +52,7 @@ class _AccountActivationPageContentState extends State<_AccountActivationPageCon
             phone: phone,
             email: _emailController.text.trim(),
             password: _passwordController.text.trim(),
+            isSalon: _isSalon,
           );
     }
   }
@@ -64,12 +66,20 @@ class _AccountActivationPageContentState extends State<_AccountActivationPageCon
     final isHy = l10n.locale.languageCode == 'hy';
     final isRu = l10n.locale.languageCode == 'ru';
 
-    final title = isHy ? 'Ակտիվացնել մասնագետի հաշիվը' : (isRu ? 'Активировать аккаунт специалиста' : 'Activate Specialist Account');
-    final desc = isHy
-        ? 'Մուտքագրեք ադմինիստրատորի կողմից գրանցված հեռախոսահամարը, էլ. հասցեն և սահմանեք գաղտնաբառ:'
-        : (isRu
-            ? 'Введите номер телефона, зарегистрированный администратором, email и установите пароль.'
-            : 'Enter the phone number registered by admin, email, and set a password.');
+    final title = _isSalon
+        ? (isHy ? 'Ակտիվացնել Սրահի հաշիվը' : (isRu ? 'Активировать аккаунт салона' : 'Activate Salon Account'))
+        : (isHy ? 'Ակտիվացնել Մասնագետի հաշիվը' : (isRu ? 'Активировать аккаунт специалиста' : 'Activate Specialist Account'));
+    final desc = _isSalon
+        ? (isHy
+            ? 'Մուտքագրեք ադմինիստրատորի կողմից գրանցված սրահի հեռախոսահամարը, էլ․ հասցեն և սահմանեք գաղտնաբառ:'
+            : (isRu
+                ? 'Введите номер телефона, зарегистрированный администратором для салона, email и установите пароль.'
+                : 'Enter the salon phone number registered by admin, email, and set a password.'))
+        : (isHy
+            ? 'Մուտքագրեք ադմինիստրատորի կողմից գրանցված մասնագետի հեռախոսահամարը, էլ․ հասցեն և սահմանեք գաղտնաբառ:'
+            : (isRu
+                ? 'Введите номер телефона, зарегистрированный администратором для специалиста, email и установите пароль.'
+                : 'Enter the specialist phone number registered by admin, email, and set a password.'));
     final phoneLabel = isHy ? 'Հեռախոսահամար' : (isRu ? 'Номер телефона' : 'Phone Number');
     final emailLabel = isHy ? 'Էլ. հասցե' : (isRu ? 'Электронная почта' : 'Email Address');
     final passwordLabel = isHy ? 'Նոր Գաղտնաբառ' : (isRu ? 'Новый Пароль' : 'New Password');
@@ -83,9 +93,9 @@ class _AccountActivationPageContentState extends State<_AccountActivationPageCon
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                isHy
-                    ? 'Մասնագետի հաշիվն ակտիվացված է: Դուք մուտք եք գործել:'
-                    : (isRu ? 'Аккаунт специалиста активирован. Вы вошли в систему.' : 'Specialist account activated. You are now logged in.'),
+                _isSalon
+                    ? (isHy ? 'Սրահի հաշիվն ակտիվացված է: Դուք մուտք եք գործել:' : (isRu ? 'Аккаунт салона активирован. Вы вошли в систему.' : 'Salon account activated. You are now logged in.'))
+                    : (isHy ? 'Մասնագետի հաշիվն ակտիվացված է: Դուք մուտք եք գործել:' : (isRu ? 'Аккаунт специалиста активирован. Вы вошли в систему.' : 'Specialist account activated. You are now logged in.')),
               ),
               backgroundColor: Colors.green,
               behavior: SnackBarBehavior.floating,
@@ -141,6 +151,81 @@ class _AccountActivationPageContentState extends State<_AccountActivationPageCon
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      // Segment Switch: Specialist vs Salon
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 20),
+                        decoration: BoxDecoration(
+                          color: colorScheme.surfaceContainerHigh.withValues(alpha: 0.6),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        padding: const EdgeInsets.all(4),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () => setState(() => _isSalon = false),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(vertical: 10),
+                                  decoration: BoxDecoration(
+                                    color: !_isSalon ? colorScheme.primary : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(
+                                        Icons.person_outline,
+                                        size: 18,
+                                        color: !_isSalon ? colorScheme.onPrimary : colorScheme.onSurfaceVariant,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        isHy ? 'Մասնագետ' : (isRu ? 'Специалист' : 'Specialist'),
+                                        style: TextStyle(
+                                          color: !_isSalon ? colorScheme.onPrimary : colorScheme.onSurfaceVariant,
+                                          fontWeight: !_isSalon ? FontWeight.bold : FontWeight.normal,
+                                          fontSize: 14,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () => setState(() => _isSalon = true),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(vertical: 10),
+                                  decoration: BoxDecoration(
+                                    color: _isSalon ? colorScheme.primary : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(
+                                        Icons.storefront_outlined,
+                                        size: 18,
+                                        color: _isSalon ? colorScheme.onPrimary : colorScheme.onSurfaceVariant,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        isHy ? 'Սրահ' : (isRu ? 'Салон' : 'Salon'),
+                                        style: TextStyle(
+                                          color: _isSalon ? colorScheme.onPrimary : colorScheme.onSurfaceVariant,
+                                          fontWeight: _isSalon ? FontWeight.bold : FontWeight.normal,
+                                          fontSize: 14,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                       Container(
                         width: 60,
                         height: 60,
@@ -149,7 +234,11 @@ class _AccountActivationPageContentState extends State<_AccountActivationPageCon
                           color: colorScheme.primary.withValues(alpha: 0.1),
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(Icons.badge_outlined, size: 32, color: colorScheme.primary),
+                        child: Icon(
+                          _isSalon ? Icons.storefront_rounded : Icons.badge_outlined,
+                          size: 32,
+                          color: colorScheme.primary,
+                        ),
                       ),
                       Text(
                         title,

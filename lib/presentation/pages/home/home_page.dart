@@ -40,6 +40,7 @@ class _HomePageContent extends StatefulWidget {
 
 class _HomePageContentState extends State<_HomePageContent> {
   bool _isSpecialist = false;
+  bool _isSalon = false;
 
   @override
   void initState() {
@@ -54,8 +55,11 @@ class _HomePageContentState extends State<_HomePageContent> {
     final userData = await AuthTokenService.getUserData();
     if (mounted && userData != null) {
       final role = (userData['role'] ?? '').toString().toLowerCase();
+      final isSalonFlag = role == 'salon' || role == 'organization' || userData['isSalon'] == true;
+      final isSpecFlag = (role == 'specialist' || userData['isSpecialist'] == true) && !isSalonFlag;
       setState(() {
-        _isSpecialist = role == 'specialist';
+        _isSalon = isSalonFlag;
+        _isSpecialist = isSpecFlag;
       });
     }
   }
@@ -958,18 +962,28 @@ class _HomePageContentState extends State<_HomePageContent> {
               ),
               bottomNavigationBar: MediaQuery.of(context).size.width < 1024
                   ? () {
-                      final items = [
-                        BottomNavigationBarItem(icon: const Icon(Icons.home_rounded), label: _t('navHome')),
-                        BottomNavigationBarItem(icon: const Icon(Icons.calendar_today_rounded), label: _t('navBookings')),
-                        if (!_isSpecialist)
-                          BottomNavigationBarItem(icon: const Icon(Icons.favorite_border_rounded), label: _t('favorites'))
-                        else
-                          BottomNavigationBarItem(icon: const Icon(Icons.design_services_rounded), label: _t('tabServices')),
-                        BottomNavigationBarItem(icon: const Icon(Icons.person_outline_rounded), label: _t('navProfile')),
-                      ];
+                      final List<BottomNavigationBarItem> items;
+                      if (_isSalon) {
+                        items = [
+                          BottomNavigationBarItem(icon: const Icon(Icons.home_rounded), label: _t('navHome')),
+                          BottomNavigationBarItem(icon: const Icon(Icons.person_outline_rounded), label: _t('navProfile')),
+                        ];
+                      } else {
+                        items = [
+                          BottomNavigationBarItem(icon: const Icon(Icons.home_rounded), label: _t('navHome')),
+                          BottomNavigationBarItem(icon: const Icon(Icons.calendar_today_rounded), label: _t('navBookings')),
+                          if (!_isSpecialist)
+                            BottomNavigationBarItem(icon: const Icon(Icons.favorite_border_rounded), label: _t('favorites'))
+                          else
+                            BottomNavigationBarItem(icon: const Icon(Icons.design_services_rounded), label: _t('tabServices')),
+                          BottomNavigationBarItem(icon: const Icon(Icons.person_outline_rounded), label: _t('navProfile')),
+                        ];
+                      }
 
                       int displayIndex = loadedState.currentNavIndex;
-                      if (_isSpecialist) {
+                      if (_isSalon) {
+                        displayIndex = (displayIndex == 3) ? 1 : 0;
+                      } else if (_isSpecialist) {
                         if (displayIndex == 1) {
                           displayIndex = 1;
                         } else if (displayIndex == 4) {
@@ -987,7 +1001,9 @@ class _HomePageContentState extends State<_HomePageContent> {
                         currentIndex: displayIndex,
                         onTap: (index) {
                           int targetIndex = index;
-                          if (_isSpecialist) {
+                          if (_isSalon) {
+                            targetIndex = (index == 1) ? 3 : 0;
+                          } else if (_isSpecialist) {
                             if (index == 1) {
                               targetIndex = 1;
                             } else if (index == 2) {

@@ -494,8 +494,8 @@ class _LoginPageContentState extends State<_LoginPageContent> {
                               },
                         child: Text(
                           isHy
-                              ? 'Ակտիվացնել մասնագետի հաշիվը'
-                              : (isRu ? 'Активировать аккаунт специалиста' : 'Activate Specialist Account'),
+                              ? 'Ակտիվացնել հաշիվը (Սրահ / Մասնագետ)'
+                              : (isRu ? 'Активировать аккаунт (Салон / Специалист)' : 'Activate Account (Salon / Specialist)'),
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: colorScheme.onSurfaceVariant,
