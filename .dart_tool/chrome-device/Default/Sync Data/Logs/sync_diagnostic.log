@@ -131,3 +131,15 @@
 2026-08-03 09:01:22.221: [INFO][SyncEngineBackend::DoStartSyncing] Start syncing
 2026-08-03 09:01:35.864: [INFO][Sync] Reset engine, reason: 0
 2026-08-03 09:01:35.864: [INFO][Sync] Reset engine with reason: 0
+2026-08-13 06:42:04.890: [INFO][Sync] SyncState after authenticated was: FeatureNotRequestedNotSetup
+2026-08-13 06:42:04.972: [INFO][Sync] Try to start sync engine
+2026-08-13 06:42:04.973: [INFO][SyncManagerImpl::NudgeForInitialDownload] Initial download nudge for Encryption Keys
+2026-08-13 06:42:04.973: [INFO][SyncEngineBackend::LoadAndConnectNigoriController] Load and connect Nigori controller
+2026-08-13 06:42:04.973: [INFO][SyncEngineBackend::DoInitialize] Control Types added: Encryption Keys
+2026-08-13 06:42:04.973: [INFO][SyncManagerImpl::ConfigureSyncer] Types to download: Encryption Keys with reason: 3
+2026-08-13 06:42:04.973: [INFO][SyncSchedulerImpl::DoConfigurationSyncCycleJob] Configure job was blocked
+2026-08-13 06:42:05.120: [INFO][SyncAuthManager::SetLastAuthError] Current auth error: None
+2026-08-13 06:42:05.120: [INFO][SyncAuthManager::EdgeLogTokenErrorState] Token error with: None for account type: MSA
+2026-08-13 06:42:05.120: [INFO][Sync] Credentials changed for: EdgeSyncScopeNew
+2026-08-13 06:42:17.387: [INFO][Sync] Reset engine, reason: 0
+2026-08-13 06:42:17.387: [INFO][Sync] Reset engine with reason: 0

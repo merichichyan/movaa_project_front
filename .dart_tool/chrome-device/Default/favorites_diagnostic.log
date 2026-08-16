@@ -29,3 +29,13 @@
 2026-08-03 09:01:21.845: [INFO] BookmarkNodeAdded, ABU: 0
 2026-08-03 09:01:22.220: [INFO] Sync initialization duration: 2782ms
 2026-08-03 09:01:35.862: [INFO] BookmarksSnapshot Shutdown total=3 bar=3 other=0 mobile=0 showBar=0 showBarNTP=1
+2026-08-13 06:42:05.001: [INFO] CurrentProfilePath: C:\Users\Meriko\AppData\Local\Temp\flutter_tools.61f48436\flutter_tools_chrome_device.496b3de5\Default
+2026-08-13 06:42:05.001: [INFO] Profiles total count: 1
+2026-08-13 06:42:05.001: [INFO] Profile: name=Your Chrome path=C:\Users\Meriko\AppData\Local\Temp\flutter_tools.61f48436\flutter_tools_chrome_device.496b3de5\Default lastActive=null
+2026-08-13 06:42:05.001: [INFO] LastUsedProfileDir: C:\Users\Meriko\AppData\Local\Temp\flutter_tools.61f48436\flutter_tools_chrome_device.496b3de5\Default
+2026-08-13 06:42:05.001: [INFO] VisibilityChanged: 0
+2026-08-13 06:42:05.043: [INFO] OnDoneLoading sync enabled: 0
+2026-08-13 06:42:05.043: [INFO] BookmarkModelLoaded, ids_reassigned: 0
+2026-08-13 06:42:05.043: [INFO] BookmarksLoadDropped droppedNodes=0
+2026-08-13 06:42:05.043: [INFO] BookmarksSnapshot Startup total=3 bar=3 other=0 mobile=0 showBar=0 showBarNTP=1
+2026-08-13 06:42:17.387: [INFO] BookmarksSnapshot Shutdown total=3 bar=3 other=0 mobile=0 showBar=0 showBarNTP=1
