@@ -5,6 +5,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/l10n/app_dictionary.dart';
 import '../../../core/l10n/language_controller.dart';
 import '../../../core/services/translation_service.dart';
+import '../../../core/services/auth_token_service.dart';
 
 // ─────────────── Design Tokens ───────────────
 const _kRadius = 20.0;
@@ -55,8 +56,10 @@ class SpecialistOffersPage extends StatefulWidget {
 
 class _SpecialistOffersPageState extends State<SpecialistOffersPage> with SingleTickerProviderStateMixin {
   List<dynamic> _offers = [];
-  List<dynamic> _salons = [];
+  List<dynamic> _salonSpecialists = [];
   bool _isLoading = true;
+  String? _mySalonId;
+  String? _mySalonName;
   late AnimationController _fabAnim;
 
   String get _currentLang => LanguageController.instance.currentLanguage.code;
@@ -74,7 +77,6 @@ class _SpecialistOffersPageState extends State<SpecialistOffersPage> with Single
     super.initState();
     _fabAnim = AnimationController(vsync: this, duration: const Duration(milliseconds: 600))..forward();
     _fetchOffers();
-    _fetchSalons();
   }
 
   @override
@@ -83,11 +85,11 @@ class _SpecialistOffersPageState extends State<SpecialistOffersPage> with Single
     super.dispose();
   }
 
-  Future<void> _fetchSalons() async {
+  Future<void> _fetchSalonSpecialists(String salonId) async {
     try {
-      final response = await sl<DioClient>().get('/salons');
+      final response = await sl<DioClient>().get('/specialists', queryParameters: {'salonId': salonId, 'activeOnly': false});
       if (response.statusCode == 200 && response.data is List) {
-        if (mounted) setState(() => _salons = response.data);
+        if (mounted) setState(() => _salonSpecialists = response.data);
       }
     } catch (_) {}
   }
@@ -96,36 +98,43 @@ class _SpecialistOffersPageState extends State<SpecialistOffersPage> with Single
     setState(() => _isLoading = true);
     try {
       final specId = widget.specialistData?['id'] ?? widget.specialistData?['Id'];
-      final salonId = widget.specialistData?['salonId'] ?? widget.specialistData?['organizationId'] ?? widget.specialistData?['SalonId'];
-      final salonName = (widget.specialistData?['salonName'] ?? widget.specialistData?['name'])?.toString().trim().toLowerCase();
+      var salonId = widget.specialistData?['salonId'] ?? widget.specialistData?['organizationId'] ?? widget.specialistData?['SalonId'];
+      String? salonName = widget.specialistData?['salonName'] ?? widget.specialistData?['name'];
 
-      final response = await sl<DioClient>().get('/offers', queryParameters: {'activeOnly': false});
+      final userData = await AuthTokenService.getUserData();
+      if (userData != null) {
+        salonId ??= userData['salonId'] ?? userData['organizationId'] ?? userData['id'] ?? userData['Id'];
+        salonName ??= userData['name'] ?? userData['fullName'] ?? userData['organizationName'];
+      }
+
+      _mySalonId = salonId?.toString();
+      _mySalonName = salonName?.toString();
+
+      final Map<String, dynamic> queryParams = {'activeOnly': false};
+      if (salonId != null && salonId.toString().isNotEmpty) {
+        queryParams['salonId'] = salonId.toString();
+        _fetchSalonSpecialists(salonId.toString());
+      }
+      if (salonName != null && salonName.toString().isNotEmpty) {
+        queryParams['salonName'] = salonName.toString();
+      }
+      if (specId != null && specId.toString().isNotEmpty) {
+        queryParams['specialistId'] = specId.toString();
+      }
+
+      final response = await sl<DioClient>().get('/offers', queryParameters: queryParams);
       if (response.statusCode == 200 && response.data is List) {
-        List rawList = response.data;
-        if (salonId != null || salonName != null || specId != null) {
-          final filtered = rawList.where((o) {
-            final oSalonId = (o['salonId'] ?? o['organizationId'] ?? o['salon']?['id'])?.toString().toLowerCase();
-            final oSalonName = (o['salonName'] ?? o['salon']?['name'])?.toString().trim().toLowerCase();
-            final oSpecId = (o['specialistId'] ?? o['specialist']?['id'])?.toString().toLowerCase();
-
-            if (specId != null && oSpecId != null && oSpecId == specId.toString().toLowerCase()) return true;
-            if (salonId != null && oSalonId != null && oSalonId == salonId.toString().toLowerCase()) return true;
-            if (salonName != null && salonName.isNotEmpty && oSalonName != null && oSalonName.isNotEmpty) {
-              if (oSalonName.contains(salonName) || salonName.contains(oSalonName)) return true;
-            }
-            return false;
-          }).toList();
-
-          if (filtered.isNotEmpty) {
-            rawList = filtered;
-          }
+        if (mounted) {
+          setState(() {
+            _offers = List.from(response.data);
+            _isLoading = false;
+          });
         }
-        setState(() { _offers = rawList; _isLoading = false; });
       } else {
-        setState(() => _isLoading = false);
+        if (mounted) setState(() => _isLoading = false);
       }
     } catch (_) {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -229,8 +238,10 @@ class _SpecialistOffersPageState extends State<SpecialistOffersPage> with Single
     final badgeHyController = TextEditingController(text: offer?['badgeTextHy'] ?? offer?['badgeText'] ?? '');
     final validUntilController = TextEditingController(text: offer?['validUntil'] ?? '');
 
-    String? selectedSalonId = offer?['salonId'] ?? widget.specialistData?['salonId'];
-    String? selectedSalonName = offer?['salonName'] ?? widget.specialistData?['salonName'];
+    String? selectedSalonId = offer?['salonId'] ?? widget.specialistData?['salonId'] ?? _mySalonId;
+    String? selectedSalonName = offer?['salonName'] ?? widget.specialistData?['salonName'] ?? _mySalonName;
+    String? selectedSpecialistId = offer?['specialistId'];
+    String? selectedSpecialistName = offer?['specialistName'];
     bool isTranslating = false;
     bool isSubmitting = false;
 
@@ -378,34 +389,57 @@ class _SpecialistOffersPageState extends State<SpecialistOffersPage> with Single
                   ]),
                   const SizedBox(height: 20),
 
-                  // ── Section 4: Salon Selection ──
-                  _SectionLabel(_tr('4. Սրահ / Մասնաճյուղ', '4. Salon / Branch', '4. Салон / Филиал')),
+                  // ── Section 4: Salon ──
+                  _SectionLabel(_tr('4. Սրահ', '4. Salon', '4. Салон')),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    decoration: BoxDecoration(
+                      color: _kPageBg,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0xFFE5E7EB)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.storefront_rounded, color: AppColors.primary, size: 20),
+                        const SizedBox(width: 12),
+                        Text(
+                          selectedSalonName ?? _mySalonName ?? _tr('Իմ սրահը', 'My Salon', 'Мой салон'),
+                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+
+                  // ── Section 5: Specialist Selection (Optional) ──
+                  _SectionLabel(_tr('5. Թիրախային Մասնագետ (Լրացուցիչ)', '5. Target Specialist (Optional)', '5. Специалист (Опционально)')),
                   Builder(builder: (context) {
-                    final effectiveSalonId = (selectedSalonId != null && _salons.any((s) => (s['id'] ?? s['Id'])?.toString() == selectedSalonId)) ? selectedSalonId : null;
+                    final effectiveSpecId = (selectedSpecialistId != null && _salonSpecialists.any((sp) => (sp['id'] ?? sp['Id'])?.toString() == selectedSpecialistId)) ? selectedSpecialistId : null;
                     return DropdownButtonFormField<String?>(
                       isExpanded: true,
-                      initialValue: effectiveSalonId,
+                      initialValue: effectiveSpecId,
                       decoration: _fieldDecoration(
-                        _tr('Ընտրել Սրահ', 'Select Salon', 'Выбрать Салон'),
-                        icon: Icons.storefront_rounded,
+                        _tr('Ընտրել Մասնագետ', 'Select Specialist', 'Выбрать Специалиста'),
+                        icon: Icons.person_outline_rounded,
                       ),
                       items: [
                         DropdownMenuItem<String?>(
                           value: null,
-                          child: Text(_tr('— Բոլոր սրահները —', '— All salons —', '— Все салоны —'), overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.textSecondary)),
+                          child: Text(_tr('— Ամբողջ Սրահի Համար —', '— For Entire Salon —', '— Для всего салона —'), overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.textSecondary)),
                         ),
-                        ..._salons.map((s) {
-                          final id = (s['id'] ?? s['Id'])?.toString();
-                          final name = s['name'] ?? s['Name'] ?? '—';
+                        ..._salonSpecialists.map((sp) {
+                          final id = (sp['id'] ?? sp['Id'])?.toString();
+                          final name = sp['name'] ?? sp['Name'] ?? '—';
                           return DropdownMenuItem<String?>(value: id, child: Text(name, overflow: TextOverflow.ellipsis));
                         }),
                       ],
                       onChanged: (val) {
                         Future.microtask(() {
                           setModalState(() {
-                            selectedSalonId = val;
-                            final found = _salons.where((s) => (s['id'] ?? s['Id'])?.toString() == val).toList();
-                            selectedSalonName = (val != null && found.isNotEmpty) ? (found.first['name'] ?? found.first['Name']) : null;
+                            selectedSpecialistId = val;
+                            final found = _salonSpecialists.where((sp) => (sp['id'] ?? sp['Id'])?.toString() == val).toList();
+                            selectedSpecialistName = (val != null && found.isNotEmpty) ? (found.first['name'] ?? found.first['Name']) : null;
                           });
                         });
                       },
@@ -446,6 +480,8 @@ class _SpecialistOffersPageState extends State<SpecialistOffersPage> with Single
                           validUntilController: validUntilController,
                           selectedSalonId: selectedSalonId,
                           selectedSalonName: selectedSalonName,
+                          selectedSpecialistId: selectedSpecialistId,
+                          selectedSpecialistName: selectedSpecialistName,
                           isSubmittingSetter: (v) => setModalState(() => isSubmitting = v),
                         ),
                         child: isSubmitting
@@ -509,6 +545,8 @@ class _SpecialistOffersPageState extends State<SpecialistOffersPage> with Single
     required TextEditingController validUntilController,
     required String? selectedSalonId,
     required String? selectedSalonName,
+    String? selectedSpecialistId,
+    String? selectedSpecialistName,
     required void Function(bool) isSubmittingSetter,
   }) async {
     final titleHy = titleHyController.text.trim();
@@ -540,15 +578,15 @@ class _SpecialistOffersPageState extends State<SpecialistOffersPage> with Single
     final badgeTextEn = pctInt != null ? '-$pctInt%' : 'SPECIAL OFFER';
     final badgeTextRu = pctInt != null ? '-$pctInt%' : 'СПЕЦИАЛЬНОЕ ПРЕДЛОЖЕНИЕ';
 
-    final specId = widget.specialistData?['id'] ?? widget.specialistData?['Id'];
-    final specName = widget.specialistData?['name'] ?? widget.specialistData?['fullName'] ?? 'Մասնագետ';
+    final finalSpecId = selectedSpecialistId;
+    final finalSpecName = selectedSpecialistName;
 
     final payload = {
       'title': titleHy, 'titleHy': titleHy, 'titleEn': titleEn, 'titleRu': titleRu,
       'subtitle': subtitleHy, 'subtitleHy': subtitleHy, 'subtitleEn': subtitleEn, 'subtitleRu': subtitleRu,
       'badgeText': badgeTextHy, 'badgeTextHy': badgeTextHy, 'badgeTextEn': badgeTextEn, 'badgeTextRu': badgeTextRu,
       'discountPercent': discPercent,
-      'specialistId': specId, 'specialistName': specName,
+      'specialistId': finalSpecId, 'specialistName': finalSpecName,
       'salonId': selectedSalonId, 'salonName': selectedSalonName,
       'validUntil': validUntilController.text.trim().isNotEmpty ? validUntilController.text.trim() : null,
       'isActive': true,
@@ -593,14 +631,17 @@ class _SpecialistOffersPageState extends State<SpecialistOffersPage> with Single
         backgroundColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
-        leading: GestureDetector(
-          onTap: () => Navigator.pop(context),
-          child: Container(
-            margin: const EdgeInsets.all(8),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 8, offset: const Offset(0, 2))]),
-            child: const Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: AppColors.textPrimary),
-          ),
-        ),
+        automaticallyImplyLeading: false,
+        leading: Navigator.canPop(context)
+            ? GestureDetector(
+                onTap: () => Navigator.pop(context),
+                child: Container(
+                  margin: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 8, offset: const Offset(0, 2))]),
+                  child: const Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: AppColors.textPrimary),
+                ),
+              )
+            : null,
         title: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(_t('myOffers'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: AppColors.textPrimary, letterSpacing: -0.3)),
           if (_offers.isNotEmpty)

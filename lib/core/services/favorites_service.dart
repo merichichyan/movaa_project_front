@@ -30,6 +30,14 @@ class FavoritesService extends ChangeNotifier {
     _favoriteSpecialistIds.clear();
 
     final userData = await AuthTokenService.getUserData();
+    if (userData != null) {
+      final role = (userData['role'] ?? '').toString().toLowerCase();
+      if (role == 'salon' || role == 'organization' || role == 'specialist' || userData['isSalon'] == true || userData['isSpecialist'] == true) {
+        notifyListeners();
+        return;
+      }
+    }
+
     final userId = userData?['id']?.toString() ?? userData?['userId']?.toString() ?? '';
 
     final String salonKey = userId.isNotEmpty ? 'favorite_salon_ids_$userId' : 'favorite_salon_ids';

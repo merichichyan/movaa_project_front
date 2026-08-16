@@ -101,14 +101,16 @@ class _SpecialistServicesPageState extends State<SpecialistServicesPage> with Si
   Future<void> _loadOffers() async {
     if (_currentSpecialist == null) return;
     try {
-      final response = await sl<DioClient>().instance.get('/offers?activeOnly=false');
+      final response = await sl<DioClient>().instance.get(
+        '/offers',
+        queryParameters: {
+          'activeOnly': false,
+          'specialistId': _currentSpecialist!.id,
+        },
+      );
       if (response.data is List) {
-        final allOffers = List<Map<String, dynamic>>.from(response.data);
         setState(() {
-          _myOffers = allOffers.where((o) {
-            final spId = (o['specialistId'] ?? o['SpecialistId'])?.toString();
-            return spId == _currentSpecialist!.id;
-          }).toList();
+          _myOffers = List<Map<String, dynamic>>.from(response.data);
         });
       }
     } catch (e) {

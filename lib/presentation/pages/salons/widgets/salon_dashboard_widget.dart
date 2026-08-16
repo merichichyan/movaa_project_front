@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 import '../../../../core/services/auth_token_service.dart';
-import '../../../../core/di/injection_container.dart';
-import '../../../../features/home/data/datasources/home_remote_datasource.dart';
 import '../../../../features/home/data/models/salon_model.dart';
 import '../salon_details_page.dart';
 
@@ -38,38 +36,7 @@ class _SalonDashboardWidgetState extends State<SalonDashboardWidget> {
         _salonName = userData['name'] ?? userData['fullName'] ?? userData['organizationName'] ?? 'Արևիկ գեղեցկության սրահ';
       }
 
-      // Load remote salons if available
-      try {
-        final salons = await sl<HomeRemoteDataSource>().getSalons();
-        if (salons.isNotEmpty) {
-          final loadedBranches = salons.map((s) {
-            final revenue = 900000 + (s.name.hashCode.abs() % 1500000);
-            final bookings = 25 + (s.name.hashCode.abs() % 40);
-            return {
-              'id': s.id,
-              'name': s.name,
-              'address': (s.address != null && s.address!.isNotEmpty) ? s.address! : 'Yerevan',
-              'revenue': '֏ ${revenue.toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]},')}',
-              'revenueGrowth': '+${(8 + (s.name.hashCode % 10)) / 10 + 8}%',
-              'bookings': '$bookings',
-              'completionRate': '${80 + (s.name.hashCode % 15)}%',
-              'specialists': '${5 + (s.name.hashCode % 5)}',
-              'services': '${18 + (s.name.hashCode % 12)}',
-              'status': 'Active',
-              'model': s,
-            };
-          }).toList();
-
-          if (mounted) {
-            setState(() {
-              _branchesData = loadedBranches;
-              _branchOptions = ['All Branches', ...loadedBranches.map((b) => b['name'].toString())];
-            });
-          }
-        }
-      } catch (_) {}
-
-      // Fallback default branches if empty
+      // Default branches data for salon management
       if (_branchesData.isEmpty) {
         _branchesData = [
           {

@@ -126,9 +126,9 @@ class _SalonSideMenuDrawerState extends State<SalonSideMenuDrawer> {
       index: 6,
     ),
     SalonMenuItemData(
-      titleEn: 'Offers',
-      titleHy: 'Առաջարկներ',
-      titleRu: 'Предложения',
+      titleEn: 'Discounts & Offers',
+      titleHy: 'Զեղչեր',
+      titleRu: 'Скидки',
       icon: Icons.local_offer_rounded,
       index: 7,
     ),

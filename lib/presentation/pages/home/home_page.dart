@@ -18,11 +18,63 @@ import '../specialists/widgets/specialist_dashboard_widget.dart';
 import 'cubit/home_page_cubit.dart';
 import 'cubit/home_page_state.dart';
 
-class HomePage extends StatelessWidget {
+class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
   @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  bool _isLoadingRole = true;
+  bool _isSalon = false;
+  bool _isSpecialist = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkUserRole();
+  }
+
+  Future<void> _checkUserRole() async {
+    final userData = await AuthTokenService.getUserData();
+    if (mounted) {
+      if (userData != null) {
+        final role = (userData['role'] ?? '').toString().toLowerCase();
+        final isSalonFlag = role == 'salon' || role == 'organization' || userData['isSalon'] == true;
+        final isSpecFlag = (role == 'specialist' || userData['isSpecialist'] == true) && !isSalonFlag;
+        setState(() {
+          _isSalon = isSalonFlag;
+          _isSpecialist = isSpecFlag;
+          _isLoadingRole = false;
+        });
+      } else {
+        setState(() {
+          _isLoadingRole = false;
+        });
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    if (_isLoadingRole) {
+      return const Scaffold(
+        backgroundColor: Color(0xFFFAFAFC),
+        body: Center(
+          child: CircularProgressIndicator(color: AppColors.primary),
+        ),
+      );
+    }
+
+    if (_isSalon) {
+      return const SalonMainLayout();
+    }
+
+    if (_isSpecialist) {
+      return const SpecialistDashboardWidget();
+    }
+
     return BlocProvider<HomePageCubit>(
       create: (_) => sl<HomePageCubit>()..fetchHomeData(),
       child: const _HomePageContent(),
@@ -38,9 +90,9 @@ class _HomePageContent extends StatefulWidget {
 }
 
 class _HomePageContentState extends State<_HomePageContent> {
-  bool _isSpecialist = false;
-  bool _isSalon = false;
   final TextEditingController _searchController = TextEditingController();
+  bool _isSalon = false;
+  bool _isSpecialist = false;
 
   @override
   void initState() {
@@ -320,20 +372,14 @@ class _HomePageContentState extends State<_HomePageContent> {
                 builder: (context, constraints) {
                   Widget bodyWidget;
                   if (loadedState.currentNavIndex == 0) {
-                    if (_isSalon) {
-                      bodyWidget = const SalonMainLayout();
-                    } else if (_isSpecialist) {
-                      bodyWidget = const SpecialistDashboardWidget();
-                    } else {
-                      bodyWidget = _buildHomeTab(
-                        context,
-                        loadedState,
-                        salons,
-                        specialists,
-                        categories,
-                        remoteCategories,
-                      );
-                    }
+                    bodyWidget = _buildHomeTab(
+                      context,
+                      loadedState,
+                      salons,
+                      specialists,
+                      categories,
+                      remoteCategories,
+                    );
                   } else if (loadedState.currentNavIndex == 1) {
                     bodyWidget = const MyBookingsPage();
                   } else if (loadedState.currentNavIndex == 2) {
