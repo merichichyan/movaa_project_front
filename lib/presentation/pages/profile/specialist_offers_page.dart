@@ -45,9 +45,9 @@ InputDecoration _fieldDecoration(String label, {IconData? icon, Widget? suffix})
 
 // ─────────────── Main Page ───────────────
 class SpecialistOffersPage extends StatefulWidget {
-  final Map<String, dynamic> specialistData;
+  final Map<String, dynamic>? specialistData;
 
-  const SpecialistOffersPage({super.key, required this.specialistData});
+  const SpecialistOffersPage({super.key, this.specialistData});
 
   @override
   State<SpecialistOffersPage> createState() => _SpecialistOffersPageState();
@@ -95,9 +95,9 @@ class _SpecialistOffersPageState extends State<SpecialistOffersPage> with Single
   Future<void> _fetchOffers() async {
     setState(() => _isLoading = true);
     try {
-      final specId = widget.specialistData['id'] ?? widget.specialistData['Id'];
-      final salonId = widget.specialistData['salonId'] ?? widget.specialistData['organizationId'] ?? widget.specialistData['SalonId'];
-      final salonName = (widget.specialistData['salonName'] ?? widget.specialistData['name'])?.toString().trim().toLowerCase();
+      final specId = widget.specialistData?['id'] ?? widget.specialistData?['Id'];
+      final salonId = widget.specialistData?['salonId'] ?? widget.specialistData?['organizationId'] ?? widget.specialistData?['SalonId'];
+      final salonName = (widget.specialistData?['salonName'] ?? widget.specialistData?['name'])?.toString().trim().toLowerCase();
 
       final response = await sl<DioClient>().get('/offers', queryParameters: {'activeOnly': false});
       if (response.statusCode == 200 && response.data is List) {
@@ -229,8 +229,8 @@ class _SpecialistOffersPageState extends State<SpecialistOffersPage> with Single
     final badgeHyController = TextEditingController(text: offer?['badgeTextHy'] ?? offer?['badgeText'] ?? '');
     final validUntilController = TextEditingController(text: offer?['validUntil'] ?? '');
 
-    String? selectedSalonId = offer?['salonId'] ?? widget.specialistData['salonId'];
-    String? selectedSalonName = offer?['salonName'] ?? widget.specialistData['salonName'];
+    String? selectedSalonId = offer?['salonId'] ?? widget.specialistData?['salonId'];
+    String? selectedSalonName = offer?['salonName'] ?? widget.specialistData?['salonName'];
     bool isTranslating = false;
     bool isSubmitting = false;
 
@@ -540,8 +540,8 @@ class _SpecialistOffersPageState extends State<SpecialistOffersPage> with Single
     final badgeTextEn = pctInt != null ? '-$pctInt%' : 'SPECIAL OFFER';
     final badgeTextRu = pctInt != null ? '-$pctInt%' : 'СПЕЦИАЛЬНОЕ ПРЕДЛОЖЕНИЕ';
 
-    final specId = widget.specialistData['id'] ?? widget.specialistData['Id'];
-    final specName = widget.specialistData['name'] ?? widget.specialistData['fullName'] ?? 'Մասնագետ';
+    final specId = widget.specialistData?['id'] ?? widget.specialistData?['Id'];
+    final specName = widget.specialistData?['name'] ?? widget.specialistData?['fullName'] ?? 'Մասնագետ';
 
     final payload = {
       'title': titleHy, 'titleHy': titleHy, 'titleEn': titleEn, 'titleRu': titleRu,

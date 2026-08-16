@@ -17,7 +17,7 @@ class _SalonDashboardWidgetState extends State<SalonDashboardWidget> {
   String _selectedBranch = 'All Branches';
   String _selectedPeriod = 'May 12 – May 18, 2025';
   String _chartPeriod = 'This Week';
-  String _salonName = 'Beauty House';
+  String _salonName = 'Արևիկ գեղեցկության սրահ';
 
   List<String> _branchOptions = ['All Branches', 'Komitas Branch', 'Kentron Branch', 'Arabkir Branch'];
   final List<String> _periodOptions = ['May 12 – May 18, 2025', 'Today', 'This Week', 'This Month', '3 Months'];
@@ -35,7 +35,7 @@ class _SalonDashboardWidgetState extends State<SalonDashboardWidget> {
     try {
       final userData = await AuthTokenService.getUserData();
       if (userData != null) {
-        _salonName = userData['name'] ?? userData['fullName'] ?? userData['organizationName'] ?? 'Beauty House';
+        _salonName = userData['name'] ?? userData['fullName'] ?? userData['organizationName'] ?? 'Արևիկ գեղեցկության սրահ';
       }
 
       // Load remote salons if available
@@ -188,7 +188,7 @@ class _SalonDashboardWidgetState extends State<SalonDashboardWidget> {
                 borderRadius: BorderRadius.circular(12),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFF7557FF).withValues(alpha: 0.3),
+                    color: Color(0xFF7557FF).withValues(alpha: 0.3),
                     blurRadius: 10,
                     offset: const Offset(0, 4),
                   ),
@@ -296,34 +296,6 @@ class _SalonDashboardWidgetState extends State<SalonDashboardWidget> {
               ),
             ),
 
-            // Notifications Bell Icon
-            Stack(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFE5E7EB)),
-                  ),
-                  child: const Icon(Icons.notifications_none_rounded, color: Color(0xFF4B5563), size: 20),
-                ),
-                Positioned(
-                  right: 8,
-                  top: 8,
-                  child: Container(
-                    width: 8,
-                    height: 8,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFEF4444),
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-
             // Owner Badge
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -371,25 +343,26 @@ class _SalonDashboardWidgetState extends State<SalonDashboardWidget> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Text(
               'Good morning, $_salonName! ',
               style: TextStyle(
-                fontSize: isDesktop ? 24 : 20,
+                fontSize: isDesktop ? 24 : 18,
                 fontWeight: FontWeight.w800,
                 color: const Color(0xFF111827),
                 letterSpacing: -0.5,
               ),
             ),
-            const Text('👋', style: TextStyle(fontSize: 22)),
+            const Text('👋', style: TextStyle(fontSize: 20)),
           ],
         ),
         const SizedBox(height: 4),
         const Text(
           "Here's what's happening with your business today.",
           style: TextStyle(
-            fontSize: 14,
+            fontSize: 13,
             color: Color(0xFF6B7280),
             fontWeight: FontWeight.w400,
           ),
@@ -960,9 +933,9 @@ class _SalonDashboardWidgetState extends State<SalonDashboardWidget> {
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF4EEFF).withValues(alpha: 0.5),
+                    color: Color(0xFFF4EEFF).withValues(alpha: 0.5),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFF7557FF).withValues(alpha: 0.15)),
+                    border: Border.all(color: Color(0xFF7557FF).withValues(alpha: 0.15)),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1274,8 +1247,8 @@ class SmoothRevenueChartPainter extends CustomPainter {
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
       colors: [
-        const Color(0xFF7557FF).withValues(alpha: 0.25),
-        const Color(0xFF7557FF).withValues(alpha: 0.0),
+        Color(0xFF7557FF).withValues(alpha: 0.25),
+        Color(0xFF7557FF).withValues(alpha: 0.0),
       ],
     );
     final fillPaint = Paint()

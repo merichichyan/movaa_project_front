@@ -10,6 +10,7 @@ import '../../../core/theme/app_colors.dart';
 import '../bookings/my_bookings_page.dart';
 import '../profile/profile_page.dart';
 import '../salons/salon_details_page.dart';
+import '../salons/widgets/salon_main_layout.dart';
 import '../specialists/specialist_details_page.dart';
 import '../specialists/specialist_services_page.dart';
 import '../specialists/specialists_list_page.dart';
@@ -320,7 +321,7 @@ class _HomePageContentState extends State<_HomePageContent> {
                   Widget bodyWidget;
                   if (loadedState.currentNavIndex == 0) {
                     if (_isSalon) {
-                      bodyWidget = const SizedBox.shrink();
+                      bodyWidget = const SalonMainLayout();
                     } else if (_isSpecialist) {
                       bodyWidget = const SpecialistDashboardWidget();
                     } else {
@@ -350,7 +351,7 @@ class _HomePageContentState extends State<_HomePageContent> {
                   );
                 },
               ),
-              bottomNavigationBar: MediaQuery.of(context).size.width < 1024
+              bottomNavigationBar: (MediaQuery.of(context).size.width < 1024 && !_isSalon)
                   ? () {
                       final List<BottomNavigationBarItem> items;
                       if (_isSalon) {
