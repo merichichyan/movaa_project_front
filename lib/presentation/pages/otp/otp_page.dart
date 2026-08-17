@@ -137,153 +137,167 @@ class _OtpPageContentState extends State<_OtpPageContent> {
             ),
           ),
           body: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24.0),
-              child: Container(
-                constraints: const BoxConstraints(maxWidth: 450),
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: colorScheme.primaryContainer,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Icons.mark_email_read_outlined,
-                        color: colorScheme.primary,
-                        size: 40,
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    Text(
-                      l10n.enterCode,
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '${l10n.weSentCodeTo} ${widget.contact}',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: colorScheme.onSurfaceVariant,
-                        fontSize: 13,
-                        height: 1.4,
-                      ),
-                    ),
-                    const SizedBox(height: 28),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final isSmall = constraints.maxWidth <= 360;
+                final outerPadding = isSmall ? 16.0 : 24.0;
+                final innerPadding = isSmall ? 16.0 : 24.0;
 
-                    // 6-digit OTP Inputs
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: List.generate(6, (index) {
-                        return SizedBox(
-                          width: 44,
-                          height: 52,
-                          child: TextFormField(
-                            controller: _controllers[index],
-                            focusNode: _focusNodes[index],
-                            keyboardType: TextInputType.number,
-                            textAlign: TextAlign.center,
-                            enabled: !isLoading,
-                            style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                              color: colorScheme.onSurface,
-                            ),
-                            maxLength: 1,
-                            decoration: InputDecoration(
-                              counterText: '',
-                              contentPadding: EdgeInsets.zero,
-                            ),
-                            onChanged: (value) {
-                              if (value.isNotEmpty && index < 5) {
-                                _focusNodes[index + 1].requestFocus();
-                              } else if (value.isEmpty && index > 0) {
-                                _focusNodes[index - 1].requestFocus();
-                              }
-                              if (_otpCode.length == 6) {
-                                _onVerify(context);
-                              }
-                            },
-                          ),
-                        );
-                      }),
+                return SingleChildScrollView(
+                  padding: EdgeInsets.all(outerPadding),
+                  child: Container(
+                    constraints: const BoxConstraints(maxWidth: 450),
+                    padding: EdgeInsets.all(innerPadding),
+                    decoration: BoxDecoration(
+                      color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
                     ),
-                    const SizedBox(height: 28),
-
-                    // Resend Timer Row
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          _resendCountdown > 0
-                              ? '${l10n.resendCodeIn} ${_resendCountdown}s'
-                              : l10n.resendCodeIn,
-                          style: TextStyle(
-                            color: _resendCountdown > 0
-                                ? colorScheme.onSurfaceVariant
-                                : colorScheme.primary,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 13,
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: colorScheme.primaryContainer,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.mark_email_read_outlined,
+                            color: colorScheme.primary,
+                            size: 40,
                           ),
                         ),
-                        if (_resendCountdown == 0)
-                          TextButton(
-                            onPressed: () {
-                              _startTimer();
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Նոր կոդը ուղարկված է'),
-                                  duration: Duration(seconds: 2),
+                        const SizedBox(height: 20),
+                        Text(
+                          l10n.enterCode,
+                          style: TextStyle(
+                            fontSize: isSmall ? 20 : 22,
+                            fontWeight: FontWeight.bold,
+                            color: colorScheme.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          '${l10n.weSentCodeTo} ${widget.contact}',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: colorScheme.onSurfaceVariant,
+                            fontSize: isSmall ? 12 : 13,
+                            height: 1.4,
+                          ),
+                        ),
+                        const SizedBox(height: 28),
+
+                        // 6-digit OTP Inputs (FittedBox guarantees zero overflow on 360px screens)
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: List.generate(6, (index) {
+                              return Padding(
+                                padding: EdgeInsets.symmetric(horizontal: isSmall ? 3.0 : 4.0),
+                                child: SizedBox(
+                                  width: isSmall ? 40 : 44,
+                                  height: isSmall ? 48 : 52,
+                                  child: TextFormField(
+                                    controller: _controllers[index],
+                                    focusNode: _focusNodes[index],
+                                    keyboardType: TextInputType.number,
+                                    textAlign: TextAlign.center,
+                                    enabled: !isLoading,
+                                    style: TextStyle(
+                                      fontSize: isSmall ? 18 : 20,
+                                      fontWeight: FontWeight.bold,
+                                      color: colorScheme.onSurface,
+                                    ),
+                                    maxLength: 1,
+                                    decoration: const InputDecoration(
+                                      counterText: '',
+                                      contentPadding: EdgeInsets.zero,
+                                    ),
+                                    onChanged: (value) {
+                                      if (value.isNotEmpty && index < 5) {
+                                        _focusNodes[index + 1].requestFocus();
+                                      } else if (value.isEmpty && index > 0) {
+                                        _focusNodes[index - 1].requestFocus();
+                                      }
+                                      if (_otpCode.length == 6) {
+                                        _onVerify(context);
+                                      }
+                                    },
+                                  ),
                                 ),
                               );
-                            },
-                            child: const Text('Ուղարկել կրկին'),
+                            }),
                           ),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
-
-                    // Verify Button
-                    ElevatedButton(
-                      onPressed: isLoading ? null : () => _onVerify(context),
-                      style: ElevatedButton.styleFrom(
-                        minimumSize: const Size(double.infinity, 52),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
                         ),
-                      ),
-                      child: isLoading
-                          ? const SizedBox(
-                              height: 22,
-                              width: 22,
-                              child: CircularProgressIndicator(
-                                color: Colors.white,
-                                strokeWidth: 2.5,
-                              ),
-                            )
-                          : Text(
-                              l10n.verify,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
+                        const SizedBox(height: 28),
+
+                        // Resend Timer Row
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              _resendCountdown > 0
+                                  ? '${l10n.resendCodeIn} ${_resendCountdown}s'
+                                  : l10n.resendCodeIn,
+                              style: TextStyle(
+                                color: _resendCountdown > 0
+                                    ? colorScheme.onSurfaceVariant
+                                    : colorScheme.primary,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
                               ),
                             ),
+                            if (_resendCountdown == 0)
+                              TextButton(
+                                onPressed: () {
+                                  _startTimer();
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text('Նոր կոդը ուղարկված է'),
+                                      duration: Duration(seconds: 2),
+                                    ),
+                                  );
+                                },
+                                child: const Text('Ուղարկել կրկին'),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 24),
+
+                        // Verify Button
+                        ElevatedButton(
+                          onPressed: isLoading ? null : () => _onVerify(context),
+                          style: ElevatedButton.styleFrom(
+                            minimumSize: const Size(double.infinity, 52),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                          ),
+                          child: isLoading
+                              ? const SizedBox(
+                                  height: 22,
+                                  width: 22,
+                                  child: CircularProgressIndicator(
+                                    color: Colors.white,
+                                    strokeWidth: 2.5,
+                                  ),
+                                )
+                              : Text(
+                                  l10n.verify,
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
+                  ),
+                );
+              },
             ),
           ),
         );

@@ -393,7 +393,12 @@ class _HomePageContentState extends State<_HomePageContent> {
                   }
 
                   return SafeArea(
-                    child: bodyWidget,
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1200),
+                        child: bodyWidget,
+                      ),
+                    ),
                   );
                 },
               ),

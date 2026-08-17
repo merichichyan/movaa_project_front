@@ -7,6 +7,7 @@ import '../../profile/profile_page.dart';
 import '../../profile/specialist_offers_page.dart';
 import '../../specialists/specialist_services_page.dart';
 import '../../splash/splash_page.dart';
+import '../salon_resources_page.dart';
 import 'salon_dashboard_widget.dart';
 import 'salon_side_menu_drawer.dart';
 
@@ -116,7 +117,7 @@ class _SalonMainLayoutState extends State<SalonMainLayout> {
       case 5:
         return _buildGenericSection('Categories', Icons.format_list_bulleted_rounded, 'Manage service categories and catalog');
       case 6:
-        return _buildGenericSection('Resources', Icons.badge_outlined, 'Manage workplace resources and equipment');
+        return const SalonResourcesPage();
       case 7:
         return const SpecialistOffersPage();
       case 8:

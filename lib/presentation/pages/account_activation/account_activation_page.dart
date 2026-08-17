@@ -136,255 +136,263 @@ class _AccountActivationPageContentState extends State<_AccountActivationPageCon
             ),
           ),
           body: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24.0),
-              child: Form(
-                key: _formKey,
-                child: Container(
-                  constraints: const BoxConstraints(maxWidth: 450),
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // Segment Switch: Specialist vs Salon
-                      Container(
-                        margin: const EdgeInsets.only(bottom: 20),
-                        decoration: BoxDecoration(
-                          color: colorScheme.surfaceContainerHigh.withValues(alpha: 0.6),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        padding: const EdgeInsets.all(4),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: GestureDetector(
-                                onTap: () => setState(() => _isSalon = false),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(vertical: 10),
-                                  decoration: BoxDecoration(
-                                    color: !_isSalon ? colorScheme.primary : Colors.transparent,
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(
-                                        Icons.person_outline,
-                                        size: 18,
-                                        color: !_isSalon ? colorScheme.onPrimary : colorScheme.onSurfaceVariant,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final isSmall = constraints.maxWidth <= 360;
+                final outerPadding = isSmall ? 16.0 : 24.0;
+                final innerPadding = isSmall ? 16.0 : 24.0;
+
+                return SingleChildScrollView(
+                  padding: EdgeInsets.all(outerPadding),
+                  child: Form(
+                    key: _formKey,
+                    child: Container(
+                      constraints: const BoxConstraints(maxWidth: 450),
+                      padding: EdgeInsets.all(innerPadding),
+                      decoration: BoxDecoration(
+                        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // Segment Switch: Specialist vs Salon
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 20),
+                            decoration: BoxDecoration(
+                              color: colorScheme.surfaceContainerHigh.withValues(alpha: 0.6),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            padding: const EdgeInsets.all(4),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: GestureDetector(
+                                    onTap: () => setState(() => _isSalon = false),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(vertical: 10),
+                                      decoration: BoxDecoration(
+                                        color: !_isSalon ? colorScheme.primary : Colors.transparent,
+                                        borderRadius: BorderRadius.circular(12),
                                       ),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        isHy ? 'Մասնագետ' : (isRu ? 'Специалист' : 'Specialist'),
-                                        style: TextStyle(
-                                          color: !_isSalon ? colorScheme.onPrimary : colorScheme.onSurfaceVariant,
-                                          fontWeight: !_isSalon ? FontWeight.bold : FontWeight.normal,
-                                          fontSize: 14,
-                                        ),
+                                      child: Row(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          Icon(
+                                            Icons.person_outline,
+                                            size: 18,
+                                            color: !_isSalon ? colorScheme.onPrimary : colorScheme.onSurfaceVariant,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            isHy ? 'Մասնագետ' : (isRu ? 'Специалист' : 'Specialist'),
+                                            style: TextStyle(
+                                              color: !_isSalon ? colorScheme.onPrimary : colorScheme.onSurfaceVariant,
+                                              fontWeight: !_isSalon ? FontWeight.bold : FontWeight.normal,
+                                              fontSize: 14,
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                    ],
+                                    ),
                                   ),
                                 ),
+                                Expanded(
+                                  child: GestureDetector(
+                                    onTap: () => setState(() => _isSalon = true),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(vertical: 10),
+                                      decoration: BoxDecoration(
+                                        color: _isSalon ? colorScheme.primary : Colors.transparent,
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          Icon(
+                                            Icons.storefront_outlined,
+                                            size: 18,
+                                            color: _isSalon ? colorScheme.onPrimary : colorScheme.onSurfaceVariant,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            isHy ? 'Սրահ' : (isRu ? 'Салон' : 'Salon'),
+                                            style: TextStyle(
+                                              color: _isSalon ? colorScheme.onPrimary : colorScheme.onSurfaceVariant,
+                                              fontWeight: _isSalon ? FontWeight.bold : FontWeight.normal,
+                                              fontSize: 14,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Container(
+                            width: 60,
+                            height: 60,
+                            margin: const EdgeInsets.only(bottom: 16),
+                            decoration: BoxDecoration(
+                              color: colorScheme.primary.withValues(alpha: 0.1),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              _isSalon ? Icons.storefront_rounded : Icons.badge_outlined,
+                              size: 32,
+                              color: colorScheme.primary,
+                            ),
+                          ),
+                          Text(
+                            title,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: isSmall ? 18 : 20,
+                              fontWeight: FontWeight.bold,
+                              color: colorScheme.onSurface,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            desc,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: colorScheme.onSurfaceVariant,
+                              fontSize: isSmall ? 12 : 13,
+                              height: 1.4,
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+
+                          // Phone field
+                          TextFormField(
+                            controller: _phoneController,
+                            keyboardType: TextInputType.phone,
+                            enabled: !isLoading,
+                            decoration: InputDecoration(
+                              hintText: '99 12 34 56',
+                              labelText: phoneLabel,
+                              prefixIcon: Icon(Icons.phone_outlined, color: colorScheme.onSurfaceVariant),
+                              prefixText: '+374 ',
+                            ),
+                            validator: (value) {
+                              if (value == null || value.trim().isEmpty) {
+                                return isHy ? 'Հեռախոսահամարը պարտադիր է' : (isRu ? 'Номер телефона обязателен' : 'Phone is required');
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 16),
+
+                          // Email field
+                          TextFormField(
+                            controller: _emailController,
+                            keyboardType: TextInputType.emailAddress,
+                            enabled: !isLoading,
+                            decoration: InputDecoration(
+                              hintText: 'example@gmail.com',
+                              labelText: emailLabel,
+                              prefixIcon: Icon(Icons.email_outlined, color: colorScheme.onSurfaceVariant),
+                            ),
+                            validator: (value) {
+                              if (value == null || value.trim().isEmpty) {
+                                return isHy ? 'Էլ. հասցեն պարտադիր է' : (isRu ? 'Электронная почта обязательна' : 'Email is required');
+                              }
+                              if (!value.contains('@')) {
+                                return isHy ? 'Անվավեր էլ. հասցե' : (isRu ? 'Неверный email' : 'Invalid email');
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 16),
+
+                          // Password field
+                          TextFormField(
+                            controller: _passwordController,
+                            obscureText: !_isPasswordVisible,
+                            enabled: !isLoading,
+                            decoration: InputDecoration(
+                              hintText: passwordLabel,
+                              prefixIcon: Icon(Icons.lock_outline, color: colorScheme.onSurfaceVariant),
+                              suffixIcon: IconButton(
+                                icon: Icon(_isPasswordVisible ? Icons.visibility : Icons.visibility_off),
+                                onPressed: () => setState(() => _isPasswordVisible = !_isPasswordVisible),
                               ),
                             ),
-                            Expanded(
-                              child: GestureDetector(
-                                onTap: () => setState(() => _isSalon = true),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(vertical: 10),
-                                  decoration: BoxDecoration(
-                                    color: _isSalon ? colorScheme.primary : Colors.transparent,
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(
-                                        Icons.storefront_outlined,
-                                        size: 18,
-                                        color: _isSalon ? colorScheme.onPrimary : colorScheme.onSurfaceVariant,
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        isHy ? 'Սրահ' : (isRu ? 'Салон' : 'Salon'),
-                                        style: TextStyle(
-                                          color: _isSalon ? colorScheme.onPrimary : colorScheme.onSurfaceVariant,
-                                          fontWeight: _isSalon ? FontWeight.bold : FontWeight.normal,
-                                          fontSize: 14,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
+                            validator: (value) {
+                              if (value == null || value.isEmpty) {
+                                return isHy ? 'Գաղտնաբառը պարտադիր է' : (isRu ? 'Пароль обязателен' : 'Password is required');
+                              }
+                              if (value.length < 6) {
+                                return isHy
+                                    ? 'Գաղտնաբառը պետք է լինի առնվազն 6 նիշ'
+                                    : (isRu ? 'Пароль должен быть не менее 6 символов' : 'Password must be at least 6 characters');
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 16),
+
+                          // Confirm Password field
+                          TextFormField(
+                            controller: _confirmPasswordController,
+                            obscureText: !_isConfirmPasswordVisible,
+                            enabled: !isLoading,
+                            decoration: InputDecoration(
+                              hintText: confirmPasswordLabel,
+                              prefixIcon: Icon(Icons.lock_outline, color: colorScheme.onSurfaceVariant),
+                              suffixIcon: IconButton(
+                                icon: Icon(_isConfirmPasswordVisible ? Icons.visibility : Icons.visibility_off),
+                                onPressed: () => setState(() => _isConfirmPasswordVisible = !_isConfirmPasswordVisible),
                               ),
                             ),
-                          ],
-                        ),
-                      ),
-                      Container(
-                        width: 60,
-                        height: 60,
-                        margin: const EdgeInsets.only(bottom: 16),
-                        decoration: BoxDecoration(
-                          color: colorScheme.primary.withValues(alpha: 0.1),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          _isSalon ? Icons.storefront_rounded : Icons.badge_outlined,
-                          size: 32,
-                          color: colorScheme.primary,
-                        ),
-                      ),
-                      Text(
-                        title,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: colorScheme.onSurface,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        desc,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: colorScheme.onSurfaceVariant,
-                          fontSize: 13,
-                          height: 1.4,
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-
-                      // Phone field
-                      TextFormField(
-                        controller: _phoneController,
-                        keyboardType: TextInputType.phone,
-                        enabled: !isLoading,
-                        decoration: InputDecoration(
-                          hintText: '99 12 34 56',
-                          labelText: phoneLabel,
-                          prefixIcon: Icon(Icons.phone_outlined, color: colorScheme.onSurfaceVariant),
-                          prefixText: '+374 ',
-                        ),
-                        validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
-                            return isHy ? 'Հեռախոսահամարը պարտադիր է' : (isRu ? 'Номер телефона обязателен' : 'Phone is required');
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Email field
-                      TextFormField(
-                        controller: _emailController,
-                        keyboardType: TextInputType.emailAddress,
-                        enabled: !isLoading,
-                        decoration: InputDecoration(
-                          hintText: 'example@gmail.com',
-                          labelText: emailLabel,
-                          prefixIcon: Icon(Icons.email_outlined, color: colorScheme.onSurfaceVariant),
-                        ),
-                        validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
-                            return isHy ? 'Էլ. հասցեն պարտադիր է' : (isRu ? 'Электронная почта обязательна' : 'Email is required');
-                          }
-                          if (!value.contains('@')) {
-                            return isHy ? 'Անվավեր էլ. հասցե' : (isRu ? 'Неверный email' : 'Invalid email');
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Password field
-                      TextFormField(
-                        controller: _passwordController,
-                        obscureText: !_isPasswordVisible,
-                        enabled: !isLoading,
-                        decoration: InputDecoration(
-                          hintText: passwordLabel,
-                          prefixIcon: Icon(Icons.lock_outline, color: colorScheme.onSurfaceVariant),
-                          suffixIcon: IconButton(
-                            icon: Icon(_isPasswordVisible ? Icons.visibility : Icons.visibility_off),
-                            onPressed: () => setState(() => _isPasswordVisible = !_isPasswordVisible),
+                            validator: (value) {
+                              if (value == null || value.isEmpty) {
+                                return isHy ? 'Հաստատեք գաղտնաբառը' : (isRu ? 'Подтвердите пароль' : 'Confirm password is required');
+                              }
+                              if (value != _passwordController.text) {
+                                return isHy ? 'Գաղտնաբառերը չեն համընկնում' : (isRu ? 'Пароли не совпадают' : 'Passwords do not match');
+                              }
+                              return null;
+                            },
                           ),
-                        ),
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return isHy ? 'Գաղտնաբառը պարտադիր է' : (isRu ? 'Пароль обязателен' : 'Password is required');
-                          }
-                          if (value.length < 6) {
-                            return isHy
-                                ? 'Գաղտնաբառը պետք է լինի առնվազն 6 նիշ'
-                                : (isRu ? 'Пароль должен быть не менее 6 символов' : 'Password must be at least 6 characters');
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 16),
+                          const SizedBox(height: 28),
 
-                      // Confirm Password field
-                      TextFormField(
-                        controller: _confirmPasswordController,
-                        obscureText: !_isConfirmPasswordVisible,
-                        enabled: !isLoading,
-                        decoration: InputDecoration(
-                          hintText: confirmPasswordLabel,
-                          prefixIcon: Icon(Icons.lock_outline, color: colorScheme.onSurfaceVariant),
-                          suffixIcon: IconButton(
-                            icon: Icon(_isConfirmPasswordVisible ? Icons.visibility : Icons.visibility_off),
-                            onPressed: () => setState(() => _isConfirmPasswordVisible = !_isConfirmPasswordVisible),
-                          ),
-                        ),
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return isHy ? 'Հաստատեք գաղտնաբառը' : (isRu ? 'Подтвердите пароль' : 'Confirm password is required');
-                          }
-                          if (value != _passwordController.text) {
-                            return isHy ? 'Գաղտնաբառերը չեն համընկնում' : (isRu ? 'Пароли не совпадают' : 'Passwords do not match');
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 28),
-
-                      // Activate Button
-                      ElevatedButton(
-                        onPressed: isLoading ? null : () => _onActivate(context),
-                        style: ElevatedButton.styleFrom(
-                          minimumSize: const Size(double.infinity, 52),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                        ),
-                        child: isLoading
-                            ? const SizedBox(
-                                height: 22,
-                                width: 22,
-                                child: CircularProgressIndicator(
-                                  color: Colors.white,
-                                  strokeWidth: 2.5,
-                                ),
-                              )
-                            : Text(
-                                activateBtn,
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                          // Activate Button
+                          ElevatedButton(
+                            onPressed: isLoading ? null : () => _onActivate(context),
+                            style: ElevatedButton.styleFrom(
+                              minimumSize: const Size(double.infinity, 52),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
                               ),
+                            ),
+                            child: isLoading
+                                ? const SizedBox(
+                                    height: 22,
+                                    width: 22,
+                                    child: CircularProgressIndicator(
+                                      color: Colors.white,
+                                      strokeWidth: 2.5,
+                                    ),
+                                  )
+                                : Text(
+                                    activateBtn,
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
-                ),
-              ),
+                );
+              },
             ),
           ),
         );

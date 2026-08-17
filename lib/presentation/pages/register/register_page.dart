@@ -131,47 +131,51 @@ class _RegisterPageContentState extends State<_RegisterPageContent> {
         return Scaffold(
           backgroundColor: colorScheme.surface,
           body: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24.0),
-              child: Form(
-                key: _formKey,
-                child: Container(
-                  constraints: const BoxConstraints(maxWidth: 450),
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // Title
-                      Text(
-                        l10n.signUp,
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                          color: colorScheme.onSurface,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        l10n.signUpToGetStarted,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: colorScheme.onSurfaceVariant,
-                          fontSize: 13,
-                          height: 1.4,
-                        ),
-                      ),
-                      const SizedBox(height: 28),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final isSmall = constraints.maxWidth <= 360;
+                final outerPadding = isSmall ? 16.0 : 24.0;
+                final innerPadding = isSmall ? 16.0 : 24.0;
 
-                      // First Name & Last Name Fields
-                      Row(
+                return SingleChildScrollView(
+                  padding: EdgeInsets.all(outerPadding),
+                  child: Form(
+                    key: _formKey,
+                    child: Container(
+                      constraints: const BoxConstraints(maxWidth: 450),
+                      padding: EdgeInsets.all(innerPadding),
+                      decoration: BoxDecoration(
+                        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Expanded(
-                            child: TextFormField(
+                          // Title
+                          Text(
+                            l10n.signUp,
+                            style: TextStyle(
+                              fontSize: isSmall ? 20 : 22,
+                              fontWeight: FontWeight.bold,
+                              color: colorScheme.onSurface,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            l10n.signUpToGetStarted,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: colorScheme.onSurfaceVariant,
+                              fontSize: isSmall ? 12 : 13,
+                              height: 1.4,
+                            ),
+                          ),
+                          const SizedBox(height: 28),
+
+                          // First Name & Last Name Fields (stacked on <= 360px, side-by-side otherwise)
+                          if (isSmall) ...[
+                            TextFormField(
                               controller: _firstNameController,
                               keyboardType: TextInputType.name,
                               textCapitalization: TextCapitalization.words,
@@ -191,10 +195,8 @@ class _RegisterPageContentState extends State<_RegisterPageContent> {
                                 return null;
                               },
                             ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: TextFormField(
+                            const SizedBox(height: 12),
+                            TextFormField(
                               controller: _lastNameController,
                               keyboardType: TextInputType.name,
                               textCapitalization: TextCapitalization.words,
@@ -214,186 +216,235 @@ class _RegisterPageContentState extends State<_RegisterPageContent> {
                                 return null;
                               },
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Phone Field
-                      TextFormField(
-                        controller: _phoneController,
-                        keyboardType: TextInputType.phone,
-                        enabled: !isLoading,
-                        decoration: InputDecoration(
-                          hintText: '99 12 34 56',
-                          hintStyle: TextStyle(
-                            color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
-                            fontSize: 15,
-                          ),
-                          prefixIcon: Padding(
-                            padding: const EdgeInsets.only(left: 12, right: 8),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
+                          ] else
+                            Row(
                               children: [
-                                Icon(Icons.phone_outlined, color: colorScheme.onSurfaceVariant, size: 20),
-                                const SizedBox(width: 8),
-                                Text(
-                                  '+374',
-                                  style: TextStyle(
-                                    color: colorScheme.onSurface,
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w600,
+                                Expanded(
+                                  child: TextFormField(
+                                    controller: _firstNameController,
+                                    keyboardType: TextInputType.name,
+                                    textCapitalization: TextCapitalization.words,
+                                    enabled: !isLoading,
+                                    decoration: InputDecoration(
+                                      hintText: l10n.firstName,
+                                      prefixIcon: Icon(Icons.person_outline, color: colorScheme.onSurfaceVariant),
+                                    ),
+                                    validator: (value) {
+                                      if (value == null || value.trim().isEmpty) {
+                                        return l10n.locale.languageCode == 'hy'
+                                            ? 'Մուտքագրեք անունը'
+                                            : (l10n.locale.languageCode == 'ru'
+                                                ? 'Введите имя'
+                                                : 'Please enter first name');
+                                      }
+                                      return null;
+                                    },
                                   ),
                                 ),
-                                const SizedBox(width: 8),
-                                Container(
-                                  width: 1,
-                                  height: 16,
-                                  color: colorScheme.outlineVariant.withValues(alpha: 0.8),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: TextFormField(
+                                    controller: _lastNameController,
+                                    keyboardType: TextInputType.name,
+                                    textCapitalization: TextCapitalization.words,
+                                    enabled: !isLoading,
+                                    decoration: InputDecoration(
+                                      hintText: l10n.lastName,
+                                      prefixIcon: Icon(Icons.person_outline, color: colorScheme.onSurfaceVariant),
+                                    ),
+                                    validator: (value) {
+                                      if (value == null || value.trim().isEmpty) {
+                                        return l10n.locale.languageCode == 'hy'
+                                            ? 'Մուտքագրեք ազգանունը'
+                                            : (l10n.locale.languageCode == 'ru'
+                                                ? 'Введите фамилию'
+                                                : 'Please enter last name');
+                                      }
+                                      return null;
+                                    },
+                                  ),
                                 ),
-                                const SizedBox(width: 8),
                               ],
                             ),
-                          ),
-                        ),
-                        validator: (value) {
-                          final cleanValue = (value ?? '').replaceAll(' ', '').trim();
-                          if (cleanValue.isEmpty) {
-                            return l10n.locale.languageCode == 'hy'
-                                ? 'Խնդրում ենք մուտքագրել հեռախոսահամարը'
-                                : (l10n.locale.languageCode == 'ru'
-                                    ? 'Введите номер телефона'
-                                    : 'Please enter phone number');
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 16),
+                          const SizedBox(height: 16),
 
-                      // Password Field
-                      TextFormField(
-                        controller: _passwordController,
-                        obscureText: !_isPasswordVisible,
-                        enabled: !isLoading,
-                        decoration: InputDecoration(
-                          hintText: l10n.password,
-                          prefixIcon: Icon(Icons.lock_outline, color: colorScheme.onSurfaceVariant),
-                          suffixIcon: IconButton(
-                            icon: Icon(_isPasswordVisible ? Icons.visibility : Icons.visibility_off),
-                            onPressed: () => setState(() => _isPasswordVisible = !_isPasswordVisible),
-                          ),
-                        ),
-                        validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
-                            return l10n.locale.languageCode == 'hy'
-                                ? 'Խնդրում ենք մուտքագրել գաղտնաբառը'
-                                : (l10n.locale.languageCode == 'ru'
-                                    ? 'Введите пароль'
-                                    : 'Please enter password');
-                          }
-                          if (!_isPasswordFullyValid) {
-                            return l10n.locale.languageCode == 'hy'
-                                ? 'Գաղտնաբառը չի համապատասխանում պահանջներին'
-                                : (l10n.locale.languageCode == 'ru'
-                                    ? 'Пароль не соответствует требованиям'
-                                    : 'Password does not meet requirements');
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Confirm Password Field
-                      TextFormField(
-                        controller: _confirmPasswordController,
-                        obscureText: !_isConfirmPasswordVisible,
-                        enabled: !isLoading,
-                        decoration: InputDecoration(
-                          hintText: l10n.locale.languageCode == 'hy'
-                              ? 'Կրկնել գաղտնաբառը'
-                              : (l10n.locale.languageCode == 'ru'
-                                  ? 'Подтвердите пароль'
-                                  : 'Confirm Password'),
-                          prefixIcon: Icon(Icons.lock_outline, color: colorScheme.onSurfaceVariant),
-                          suffixIcon: IconButton(
-                            icon: Icon(_isConfirmPasswordVisible ? Icons.visibility : Icons.visibility_off),
-                            onPressed: () => setState(() => _isConfirmPasswordVisible = !_isConfirmPasswordVisible),
-                          ),
-                        ),
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return 'Խնդրում ենք հաստատել գաղտնաբառը';
-                          }
-                          if (value != _passwordController.text) {
-                            return 'Գաղտնաբառերը չեն համընկնում';
-                          }
-                          return null;
-                        },
-                      ),
-                      _buildPasswordChecklist(l10n, colorScheme),
-                      const SizedBox(height: 24),
-
-                      // Register Button
-                      ElevatedButton(
-                        onPressed: isLoading ? null : () => _onRegister(context),
-                        style: ElevatedButton.styleFrom(
-                          minimumSize: const Size(double.infinity, 52),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                        ),
-                        child: isLoading
-                            ? const SizedBox(
-                                height: 22,
-                                width: 22,
-                                child: CircularProgressIndicator(
-                                  color: Colors.white,
-                                  strokeWidth: 2.5,
-                                ),
-                              )
-                            : Text(
-                                l10n.signUp,
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
+                          // Phone Field
+                          TextFormField(
+                            controller: _phoneController,
+                            keyboardType: TextInputType.phone,
+                            enabled: !isLoading,
+                            decoration: InputDecoration(
+                              hintText: '99 12 34 56',
+                              hintStyle: TextStyle(
+                                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+                                fontSize: 15,
+                              ),
+                              prefixIcon: Padding(
+                                padding: const EdgeInsets.only(left: 12, right: 8),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.phone_outlined, color: colorScheme.onSurfaceVariant, size: 20),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      '+374',
+                                      style: TextStyle(
+                                        color: colorScheme.onSurface,
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Container(
+                                      width: 1,
+                                      height: 16,
+                                      color: colorScheme.outlineVariant.withValues(alpha: 0.8),
+                                    ),
+                                    const SizedBox(width: 8),
+                                  ],
                                 ),
                               ),
-                      ),
-                      const SizedBox(height: 20),
-
-                      // Already have account? Login
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            l10n.locale.languageCode == 'hy'
-                                ? 'Ունե՞ք հաշիվ:'
-                                : (l10n.locale.languageCode == 'ru'
-                                    ? 'Уже есть аккаунт?'
-                                    : 'Already have an account?'),
-                            style: TextStyle(
-                              color: colorScheme.onSurfaceVariant,
-                              fontSize: 13,
                             ),
+                            validator: (value) {
+                              final cleanValue = (value ?? '').replaceAll(' ', '').trim();
+                              if (cleanValue.isEmpty) {
+                                return l10n.locale.languageCode == 'hy'
+                                    ? 'Խնդրում ենք մուտքագրել հեռախոսահամարը'
+                                    : (l10n.locale.languageCode == 'ru'
+                                        ? 'Введите номер телефона'
+                                        : 'Please enter phone number');
+                              }
+                              return null;
+                            },
                           ),
-                          const SizedBox(width: 4),
-                          GestureDetector(
-                            onTap: () => Navigator.pop(context),
-                            child: Text(
-                              l10n.login,
-                              style: TextStyle(
-                                color: colorScheme.primary,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 13,
+                          const SizedBox(height: 16),
+
+                          // Password Field
+                          TextFormField(
+                            controller: _passwordController,
+                            obscureText: !_isPasswordVisible,
+                            enabled: !isLoading,
+                            decoration: InputDecoration(
+                              hintText: l10n.password,
+                              prefixIcon: Icon(Icons.lock_outline, color: colorScheme.onSurfaceVariant),
+                              suffixIcon: IconButton(
+                                icon: Icon(_isPasswordVisible ? Icons.visibility : Icons.visibility_off),
+                                onPressed: () => setState(() => _isPasswordVisible = !_isPasswordVisible),
                               ),
                             ),
+                            validator: (value) {
+                              if (value == null || value.trim().isEmpty) {
+                                return l10n.locale.languageCode == 'hy'
+                                    ? 'Խնդրում ենք մուտքագրել գաղտնաբառը'
+                                    : (l10n.locale.languageCode == 'ru'
+                                        ? 'Введите пароль'
+                                        : 'Please enter password');
+                              }
+                              if (!_isPasswordFullyValid) {
+                                return l10n.locale.languageCode == 'hy'
+                                    ? 'Գաղտնաբառը չի համապատասխանում պահանջներին'
+                                    : (l10n.locale.languageCode == 'ru'
+                                        ? 'Пароль не соответствует требованиям'
+                                        : 'Password does not meet requirements');
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 16),
+
+                          // Confirm Password Field
+                          TextFormField(
+                            controller: _confirmPasswordController,
+                            obscureText: !_isConfirmPasswordVisible,
+                            enabled: !isLoading,
+                            decoration: InputDecoration(
+                              hintText: l10n.locale.languageCode == 'hy'
+                                  ? 'Կրկնել գաղտնաբառը'
+                                  : (l10n.locale.languageCode == 'ru'
+                                      ? 'Подтвердите пароль'
+                                      : 'Confirm Password'),
+                              prefixIcon: Icon(Icons.lock_outline, color: colorScheme.onSurfaceVariant),
+                              suffixIcon: IconButton(
+                                icon: Icon(_isConfirmPasswordVisible ? Icons.visibility : Icons.visibility_off),
+                                onPressed: () => setState(() => _isConfirmPasswordVisible = !_isConfirmPasswordVisible),
+                              ),
+                            ),
+                            validator: (value) {
+                              if (value == null || value.isEmpty) {
+                                return 'Խնդրում ենք հաստատել գաղտնաբառը';
+                              }
+                              if (value != _passwordController.text) {
+                                return 'Գաղտնաբառերը չեն համընկնում';
+                              }
+                              return null;
+                            },
+                          ),
+                          _buildPasswordChecklist(l10n, colorScheme),
+                          const SizedBox(height: 24),
+
+                          // Register Button
+                          ElevatedButton(
+                            onPressed: isLoading ? null : () => _onRegister(context),
+                            style: ElevatedButton.styleFrom(
+                              minimumSize: const Size(double.infinity, 52),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                            ),
+                            child: isLoading
+                                ? const SizedBox(
+                                    height: 22,
+                                    width: 22,
+                                    child: CircularProgressIndicator(
+                                      color: Colors.white,
+                                      strokeWidth: 2.5,
+                                    ),
+                                  )
+                                : Text(
+                                    l10n.signUp,
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                          ),
+                          const SizedBox(height: 20),
+
+                          // Already have account? Login
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                l10n.locale.languageCode == 'hy'
+                                    ? 'Ունե՞ք հաշիվ:'
+                                    : (l10n.locale.languageCode == 'ru'
+                                        ? 'Уже есть аккаунт?'
+                                        : 'Already have an account?'),
+                                style: TextStyle(
+                                  color: colorScheme.onSurfaceVariant,
+                                  fontSize: 13,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              GestureDetector(
+                                onTap: () => Navigator.pop(context),
+                                child: Text(
+                                  l10n.login,
+                                  style: TextStyle(
+                                    color: colorScheme.primary,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
-                    ],
+                    ),
                   ),
-                ),
-              ),
+                );
+              },
             ),
           ),
         );
@@ -480,7 +531,6 @@ class _RegisterPageContentState extends State<_RegisterPageContent> {
                       color: isSatisfied
                           ? Colors.green.shade600
                           : colorScheme.onSurfaceVariant.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(10),
                     ),
                     child: Icon(
                       isSatisfied ? Icons.check_rounded : Icons.close_rounded,

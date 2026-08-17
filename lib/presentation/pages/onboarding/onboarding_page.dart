@@ -168,127 +168,165 @@ class _OnboardingPageState extends State<OnboardingPage> {
         ],
       ),
       body: SafeArea(
-        child: Column(
-          children: [
-            // PageView Content
-            Expanded(
-              child: PageView.builder(
-                controller: _pageController,
-                itemCount: _items.length,
-                onPageChanged: (index) {
-                  setState(() {
-                    _currentIndex = index;
-                  });
-                },
-                itemBuilder: (context, index) {
-                  final item = _items[index];
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24.0),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        // Hero Illustration Circle
-                        Container(
-                          width: 180,
-                          height: 180,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: item.accentColor.withValues(alpha: 0.1),
-                            border: Border.all(
-                              color: item.accentColor.withValues(alpha: 0.25),
-                              width: 2,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 500),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final isSmallWidth = constraints.maxWidth <= 360;
+                final isSmallHeight = constraints.maxHeight <= 650;
+                final hPadding = isSmallWidth ? 16.0 : 24.0;
+                final circleSize = isSmallHeight ? 140.0 : (isSmallWidth ? 150.0 : 180.0);
+                final iconSize = isSmallHeight ? 60.0 : (isSmallWidth ? 65.0 : 80.0);
+
+                return Column(
+                  children: [
+                    // PageView Content
+                    Expanded(
+                      child: PageView.builder(
+                        controller: _pageController,
+                        itemCount: _items.length,
+                        onPageChanged: (index) {
+                          setState(() {
+                            _currentIndex = index;
+                          });
+                        },
+                        itemBuilder: (context, index) {
+                          final item = _items[index];
+                          return Center(
+                            child: SingleChildScrollView(
+                              physics: const BouncingScrollPhysics(),
+                              child: Padding(
+                                padding: EdgeInsets.symmetric(horizontal: hPadding, vertical: 12.0),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    // Hero Illustration Circle
+                                    AnimatedContainer(
+                                      duration: const Duration(milliseconds: 300),
+                                      width: circleSize,
+                                      height: circleSize,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: item.accentColor.withValues(alpha: 0.1),
+                                        border: Border.all(
+                                          color: item.accentColor.withValues(alpha: 0.25),
+                                          width: 2,
+                                        ),
+                                      ),
+                                      child: Center(
+                                        child: Icon(
+                                          item.icon,
+                                          size: iconSize,
+                                          color: item.accentColor,
+                                        ),
+                                      ),
+                                    ),
+                                    SizedBox(height: isSmallHeight ? 16 : 28),
+
+                                    // Title
+                                    Text(
+                                      l10n.get(item.titleKey).isNotEmpty
+                                          ? l10n.get(item.titleKey)
+                                          : item.defaultTitle,
+                                      style: theme.textTheme.headlineSmall?.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                        color: AppColors.textPrimary,
+                                        fontSize: isSmallWidth ? 20 : 24,
+                                      ),
+                                      textAlign: TextAlign.center,
+                                    ),
+                                    const SizedBox(height: 12),
+
+                                    // Description
+                                    Text(
+                                      l10n.get(item.descriptionKey).isNotEmpty
+                                          ? l10n.get(item.descriptionKey)
+                                          : item.defaultDesc,
+                                      style: theme.textTheme.bodyMedium?.copyWith(
+                                        color: AppColors.textSecondary,
+                                        height: 1.4,
+                                        fontSize: isSmallWidth ? 13 : 14,
+                                      ),
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
-                          ),
-                          child: Center(
-                            child: Icon(
-                              item.icon,
-                              size: 80,
-                              color: item.accentColor,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-
-                        // Title
-                        Text(
-                          l10n.get(item.titleKey).isNotEmpty
-                              ? l10n.get(item.titleKey)
-                              : item.defaultTitle,
-                          style: theme.textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.textPrimary,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 12),
-
-                        // Description
-                        Text(
-                          l10n.get(item.descriptionKey).isNotEmpty
-                              ? l10n.get(item.descriptionKey)
-                              : item.defaultDesc,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: AppColors.textSecondary,
-                            height: 1.5,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            ),
-
-            // Bottom Navigation Area (Indicators & Button)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
-              child: Column(
-                children: [
-                  // Indicator Dots
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: List.generate(
-                      _items.length,
-                      (index) => GestureDetector(
-                        onTap: () {
-                          _pageController.animateToPage(
-                            index,
-                            duration: const Duration(milliseconds: 350),
-                            curve: Curves.easeInOut,
                           );
                         },
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 300),
-                          margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-                          width: _currentIndex == index ? 24 : 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(4),
-                            color: _currentIndex == index
-                                ? AppColors.primary
-                                : AppColors.border,
-                          ),
-                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
 
-                  // Action Button
-                  ElevatedButton(
-                    onPressed: _onNext,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
+                    // Bottom Navigation Area (Indicators & Button)
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(hPadding, 0, hPadding, 20),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // Indicator Dots
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: List.generate(
+                              _items.length,
+                              (index) => GestureDetector(
+                                onTap: () {
+                                  _pageController.animateToPage(
+                                    index,
+                                    duration: const Duration(milliseconds: 350),
+                                    curve: Curves.easeInOut,
+                                  );
+                                },
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 300),
+                                  margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                                  width: _currentIndex == index ? 24 : 8,
+                                  height: 8,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(4),
+                                    color: _currentIndex == index
+                                        ? AppColors.primary
+                                        : AppColors.border,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+
+                          // Action Button
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton(
+                              onPressed: _onNext,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.primary,
+                                padding: const EdgeInsets.symmetric(vertical: 16),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                              ),
+                              child: FittedBox(
+                                child: Text(
+                                  isLastPage ? l10n.getStarted : l10n.next,
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    child: Text(
-                      isLastPage ? l10n.getStarted : l10n.next,
-                    ),
-                  ),
-                ],
-              ),
+                  ],
+                );
+              },
             ),
-          ],
+          ),
         ),
       ),
     );
