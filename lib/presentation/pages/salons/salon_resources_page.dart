@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../widgets/app_story_promo_dialog.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/di/injection_container.dart';
 import '../../../core/l10n/app_dictionary.dart';
@@ -50,6 +51,8 @@ class _SalonResourcesPageState extends State<SalonResourcesPage> with SingleTick
     super.dispose();
   }
 
+  Map<String, List<String>> _resourceBoundServices = {};
+
   Future<void> _fetchResources() async {
     setState(() => _isLoading = true);
     try {
@@ -64,10 +67,26 @@ class _SalonResourcesPageState extends State<SalonResourcesPage> with SingleTick
       }
 
       final response = await sl<DioClient>().get('/salon-resources', queryParameters: queryParams);
+      
+      Map<String, List<String>> boundMap = {};
+      try {
+        final mappingsRes = await sl<DioClient>().get('/service-resources', queryParameters: queryParams);
+        if (mappingsRes.statusCode == 200 && mappingsRes.data is List) {
+          for (var item in mappingsRes.data) {
+            final rId = (item['resourceId'] ?? item['ResourceId'])?.toString();
+            final sName = (item['serviceName'] ?? item['ServiceName'] ?? item['serviceId'] ?? item['ServiceId'])?.toString();
+            if (rId != null && sName != null) {
+              boundMap.putIfAbsent(rId, () => []).add(sName);
+            }
+          }
+        }
+      } catch (_) {}
+
       if (response.statusCode == 200 && response.data is List) {
         if (mounted) {
           setState(() {
             _resources = List.from(response.data);
+            _resourceBoundServices = boundMap;
             _isLoading = false;
           });
         }
@@ -150,6 +169,167 @@ class _SalonResourcesPageState extends State<SalonResourcesPage> with SingleTick
         );
       }
     }
+  }
+
+  void _showBindServiceModal(dynamic resource) {
+    final resourceId = (resource['id'] ?? resource['Id'])?.toString();
+    final resourceName = (resource['name'] ?? resource['Name'])?.toString() ?? '';
+    if (resourceId == null) return;
+
+    final List<String> availableServices = [
+      'Ոտնահարդարում (Pedicure)',
+      'Մատնահարդարում (Manicure)',
+      'Վարսահարդարում (Hair Styling)',
+      'Մաշկի Խնամք (Skin Care)',
+      'Դիմահարդարում (Makeup)',
+      'Մերսում (Massage)',
+    ];
+
+    final Set<String> selectedServices = Set.from(_resourceBoundServices[resourceId] ?? []);
+    bool isSubmitting = false;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return Container(
+              padding: const EdgeInsets.all(24),
+              decoration: const BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: AppColors.border,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary.withValues(alpha: 0.1),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(Icons.link_rounded, color: AppColors.primary, size: 24),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _tr('Կապել Ծառայության Հետ', 'Bind to Service', 'Связать с услугой'),
+                              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                            ),
+                            Text(
+                              resourceName,
+                              style: const TextStyle(fontSize: 13, color: AppColors.primary, fontWeight: FontWeight.w600),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    _tr(
+                      'Ընտրեք այն ծառայությունները, որոնք պահանջում են այս ռեսուրսը/սարքավորումը ամրագրելիս.',
+                      'Select services that require this resource/equipment during booking.',
+                      'Выберите услуги, требующие этот ресурс/оборудование при бронировании.',
+                    ),
+                    style: const TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.4),
+                  ),
+                  const SizedBox(height: 16),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 260),
+                    child: ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: availableServices.length,
+                      itemBuilder: (context, index) {
+                        final service = availableServices[index];
+                        final isSelected = selectedServices.contains(service);
+                        return CheckboxListTile(
+                          value: isSelected,
+                          title: Text(service, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                          activeColor: AppColors.primary,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          onChanged: (val) {
+                            setModalState(() {
+                              if (val == true) {
+                                selectedServices.add(service);
+                              } else {
+                                selectedServices.remove(service);
+                              }
+                            });
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: isSubmitting
+                          ? null
+                          : () async {
+                              setModalState(() => isSubmitting = true);
+                              try {
+                                for (var s in selectedServices) {
+                                  await sl<DioClient>().post('/service-resources/map', data: {
+                                    'salonId': _mySalonId,
+                                    'serviceId': s,
+                                    'serviceName': s,
+                                    'resourceIds': [resourceId],
+                                  });
+                                }
+                                if (mounted) {
+                                  Navigator.pop(ctx);
+                                  _fetchResources();
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(_tr('Ծառայությունները հաջողությամբ կապվեցին ռեսուրսին', 'Services mapped successfully', 'Услуги успешно связаны')),
+                                      backgroundColor: Colors.green.shade700,
+                                      behavior: SnackBarBehavior.floating,
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                    ),
+                                  );
+                                }
+                              } catch (e) {
+                                setModalState(() => isSubmitting = false);
+                              }
+                            },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        minimumSize: const Size(double.infinity, 50),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      ),
+                      child: isSubmitting
+                          ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                          : Text(_tr('Պահպանել Կապը', 'Save Binding', 'Сохранить связь'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   void _showAddEditResourceModal([dynamic resource]) {
@@ -472,6 +652,23 @@ class _SalonResourcesPageState extends State<SalonResourcesPage> with SingleTick
           ],
         ),
         actions: [
+          IconButton(
+            icon: Container(
+              padding: const EdgeInsets.all(7),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(Icons.auto_awesome_rounded, color: AppColors.primary, size: 20),
+            ),
+            tooltip: 'Instagram Story Generator',
+            onPressed: () {
+              AppStoryPromoDialog.show(
+                context: context,
+                salonOrSpecialistName: 'MO VAA Salon',
+              );
+            },
+          ),
           Padding(
             padding: const EdgeInsets.only(right: 16, top: 8, bottom: 8),
             child: GestureDetector(
@@ -597,17 +794,19 @@ class _SalonResourcesPageState extends State<SalonResourcesPage> with SingleTick
   }
 
   Widget _buildResourceCard(dynamic item) {
+    final id = (item['id'] ?? item['Id'] ?? '').toString();
     final name = (item['name'] ?? item['Name'] ?? '—').toString();
     final qty = item['quantity'] ?? item['Quantity'] ?? 1;
     final desc = (item['description'] ?? item['Description'] ?? '').toString();
     final isActive = item['isActive'] == true || item['IsActive'] == true;
+    final boundServices = _resourceBoundServices[id] ?? [];
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         color: _kSurface,
         borderRadius: BorderRadius.circular(_kRadius),
-        border: Border.all(color: const Color(0xFFEFEFF6)),
+        border: Border.all(color: isActive ? const Color(0xFFEFEFF6) : Colors.grey.shade200),
         boxShadow: [
           BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 10, offset: const Offset(0, 4)),
         ],
@@ -615,6 +814,7 @@ class _SalonResourcesPageState extends State<SalonResourcesPage> with SingleTick
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Icon Badge
             Container(
@@ -670,6 +870,34 @@ class _SalonResourcesPageState extends State<SalonResourcesPage> with SingleTick
                       style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.3),
                     ),
                   ],
+                  if (boundServices.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: boundServices.map((serviceName) {
+                        return Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: AppColors.primary.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.link_rounded, size: 12, color: AppColors.primary),
+                              const SizedBox(width: 4),
+                              Text(
+                                serviceName,
+                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.primary),
+                              ),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -685,6 +913,13 @@ class _SalonResourcesPageState extends State<SalonResourcesPage> with SingleTick
                 ),
                 Row(
                   children: [
+                    IconButton(
+                      icon: const Icon(Icons.link_rounded, size: 18, color: AppColors.primary),
+                      tooltip: _tr('Կապել Ծառայության Հետ', 'Bind to Service', 'Связать с услугой'),
+                      onPressed: () => _showBindServiceModal(item),
+                      constraints: const BoxConstraints(),
+                      padding: const EdgeInsets.all(6),
+                    ),
                     IconButton(
                       icon: const Icon(Icons.edit_outlined, size: 18, color: AppColors.primary),
                       onPressed: () => _showAddEditResourceModal(item),

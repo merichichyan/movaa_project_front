@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:movaa_project_front/presentation/widgets/app_story_promo_dialog.dart';
 import '../../../../core/services/auth_token_service.dart';
 import '../../../../features/home/data/models/salon_model.dart';
 import '../salon_details_page.dart';
@@ -297,6 +298,26 @@ class _SalonDashboardWidgetState extends State<SalonDashboardWidget> {
                   const SizedBox(width: 4),
                   const Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: Color(0xFF6B7280)),
                 ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            ElevatedButton.icon(
+              onPressed: () {
+                AppStoryPromoDialog.show(
+                  context: context,
+                  salonOrSpecialistName: _salonName,
+                );
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF6366F1),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                elevation: 0,
+              ),
+              icon: const Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 16),
+              label: const Text(
+                'Story Generator',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
               ),
             ),
           ],

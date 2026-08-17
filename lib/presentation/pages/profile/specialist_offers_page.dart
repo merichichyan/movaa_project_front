@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../widgets/app_story_promo_dialog.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/network/dio_client.dart';
 import '../../../core/di/injection_container.dart';
@@ -61,6 +62,7 @@ class _SpecialistOffersPageState extends State<SpecialistOffersPage> with Single
   bool _isLoading = true;
   String? _mySalonId;
   String? _mySalonName;
+  String? _mySpecialistName;
   late AnimationController _fabAnim;
 
   String get _currentLang => LanguageController.instance.currentLanguage.code;
@@ -101,15 +103,18 @@ class _SpecialistOffersPageState extends State<SpecialistOffersPage> with Single
       final specId = widget.specialistData?['id'] ?? widget.specialistData?['Id'];
       var salonId = widget.specialistData?['salonId'] ?? widget.specialistData?['organizationId'] ?? widget.specialistData?['SalonId'];
       String? salonName = widget.specialistData?['salonName'] ?? widget.specialistData?['name'];
+      String? specName = widget.specialistData?['fullName'] ?? widget.specialistData?['name'] ?? widget.specialistData?['specialistName'];
 
       final userData = await AuthTokenService.getUserData();
       if (userData != null) {
         salonId ??= userData['salonId'] ?? userData['organizationId'] ?? userData['id'] ?? userData['Id'];
         salonName ??= userData['name'] ?? userData['fullName'] ?? userData['organizationName'];
+        specName ??= userData['name'] ?? userData['fullName'] ?? userData['email']?.toString().split('@').first;
       }
 
       _mySalonId = salonId?.toString();
       _mySalonName = salonName?.toString();
+      _mySpecialistName = specName?.toString();
 
       final Map<String, dynamic> queryParams = {'activeOnly': false};
       if (salonId != null && salonId.toString().isNotEmpty) {
@@ -609,6 +614,23 @@ class _SpecialistOffersPageState extends State<SpecialistOffersPage> with Single
             Text('${_offers.length} ${_tr('զեղչ', 'offers', 'скидок')}', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, fontWeight: FontWeight.w400)),
         ]),
         actions: [
+          IconButton(
+            icon: Container(
+              padding: const EdgeInsets.all(7),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(Icons.auto_awesome_rounded, color: AppColors.primary, size: 20),
+            ),
+            tooltip: 'Instagram Story Generator',
+            onPressed: () {
+              AppStoryPromoDialog.show(
+                context: context,
+                salonOrSpecialistName: _mySpecialistName ?? _mySalonName ?? 'Մասնագետ',
+              );
+            },
+          ),
           Padding(
             padding: const EdgeInsets.only(right: 16, top: 8, bottom: 8),
             child: GestureDetector(
