@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/app_confirm_dialog.dart';
 import '../../../../core/services/auth_token_service.dart';
 import '../../../../core/services/favorites_service.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -36,33 +37,14 @@ class _SalonMainLayoutState extends State<SalonMainLayout> {
   }
 
   Future<void> _showLogoutConfirmation() async {
-    final result = await showDialog<bool>(
+    final result = await AppConfirmDialog.show(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Row(
-          children: [
-            Icon(Icons.logout_rounded, color: Color(0xFFEF4444)),
-            SizedBox(width: 10),
-            Text('Log out', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-          ],
-        ),
-        content: const Text('Are you sure you want to log out of your salon account?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel', style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFEF4444),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Log out', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-          ),
-        ],
-      ),
+      title: 'Ելք համակարգից',
+      message: 'Վստա՞հ եք, որ ցանկանում եք դուրս գալ Ձեր սրահի հաշվից:',
+      confirmText: 'Դուրս գալ',
+      cancelText: 'Չեղարկել',
+      isDanger: true,
+      icon: Icons.logout_rounded,
     );
 
     if (result == true && mounted) {

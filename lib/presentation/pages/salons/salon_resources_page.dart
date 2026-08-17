@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/di/injection_container.dart';
 import '../../../core/l10n/app_dictionary.dart';
 import '../../../core/l10n/language_controller.dart';
@@ -112,27 +113,14 @@ class _SalonResourcesPageState extends State<SalonResourcesPage> with SingleTick
     final resourceId = resource['id'] ?? resource['Id'];
     final name = resource['name'] ?? resource['Name'] ?? '';
 
-    final confirm = await showDialog<bool>(
+    final confirm = await AppConfirmDialog.show(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text(_tr('Ջնջել ռեսուրսը', 'Delete Resource', 'Удалить ресурс'), style: const TextStyle(fontWeight: FontWeight.bold)),
-        content: Text(_tr('Վստա՞հ եք, որ ցանկանում եք ջնջել "$name" ռեսուրսը:', 'Are you sure you want to delete "$name"?', 'Вы уверены, что хотите удалить "$name"?')),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(_tr('Չեղարկել', 'Cancel', 'Отмена'), style: const TextStyle(color: AppColors.textSecondary)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.error,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(_tr('Ջնջել', 'Delete', 'Удалить'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-          ),
-        ],
-      ),
+      title: _tr('Ջնջել ռեսուրսը', 'Delete Resource', 'Удалить ресурс'),
+      message: _tr('Վստա՞հ եք, որ ցանկանում եք ջնջել "$name" ռեսուրսը:', 'Are you sure you want to delete "$name"?', 'Вы уверены, что хотите удалить "$name"?'),
+      confirmText: _tr('Ջնջել', 'Delete', 'Удалить'),
+      cancelText: _tr('Չեղարկել', 'Cancel', 'Отмена'),
+      isDanger: true,
+      icon: Icons.delete_outline_rounded,
     );
 
     if (confirm != true) return;

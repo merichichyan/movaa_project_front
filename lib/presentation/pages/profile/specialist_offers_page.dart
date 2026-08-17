@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/network/dio_client.dart';
 import '../../../core/di/injection_container.dart';
 import '../../../core/theme/app_colors.dart';
@@ -161,54 +162,14 @@ class _SpecialistOffersPageState extends State<SpecialistOffersPage> with Single
 
   Future<void> _deleteOffer(dynamic offer) async {
     final offerId = offer['id'] ?? offer['Id'];
-    final confirmed = await showDialog<bool>(
+    final confirmed = await AppConfirmDialog.show(
       context: context,
-      builder: (ctx) => Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Container(
-              width: 56, height: 56,
-              decoration: BoxDecoration(color: AppColors.error.withValues(alpha: 0.1), shape: BoxShape.circle),
-              child: const Icon(Icons.delete_outline_rounded, color: AppColors.error, size: 28),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              _tr('Վստա՞հ եք, որ ցանկանում եք ջնջել այս զեղչը:', 'Are you sure you want to delete this offer?', 'Вы уверены, что хотите удалить эту скидку?'),
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
-            ),
-            const SizedBox(height: 24),
-            Row(children: [
-              Expanded(
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    side: const BorderSide(color: AppColors.border),
-                  ),
-                  onPressed: () => Navigator.pop(ctx, false),
-                  child: Text(_tr('Չեղարկել', 'Cancel', 'Отмена'), style: const TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.error,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    elevation: 0,
-                  ),
-                  onPressed: () => Navigator.pop(ctx, true),
-                  child: Text(_tr('Ջնջել', 'Delete', 'Удалить'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                ),
-              ),
-            ]),
-          ]),
-        ),
-      ),
+      title: _tr('Ջնջել Զեղչը', 'Delete Offer', 'Удалить скидку'),
+      message: _tr('Վստա՞հ եք, որ ցանկանում եք ջնջել այս զեղչը:', 'Are you sure you want to delete this offer?', 'Вы уверены, что хотите удалить эту скидку?'),
+      confirmText: _tr('Ջնջել', 'Delete', 'Удалить'),
+      cancelText: _tr('Չեղարկել', 'Cancel', 'Отмена'),
+      isDanger: true,
+      icon: Icons.delete_outline_rounded,
     );
 
     if (confirmed == true) {
