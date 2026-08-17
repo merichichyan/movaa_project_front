@@ -112,25 +112,18 @@ class _SalonSideMenuDrawerState extends State<SalonSideMenuDrawer> {
       index: 4,
     ),
     SalonMenuItemData(
-      titleEn: 'Categories',
-      titleHy: 'Կատեգորիաներ',
-      titleRu: 'Категории',
-      icon: Icons.category_rounded,
-      index: 5,
-    ),
-    SalonMenuItemData(
       titleEn: 'Resources',
       titleHy: 'Ռեսուրսներ',
       titleRu: 'Ресурсы',
       icon: Icons.inventory_2_rounded,
-      index: 6,
+      index: 5,
     ),
     SalonMenuItemData(
       titleEn: 'Discounts & Offers',
       titleHy: 'Զեղչեր',
       titleRu: 'Скидки',
       icon: Icons.local_offer_rounded,
-      index: 7,
+      index: 6,
     ),
   ];
 
@@ -141,14 +134,14 @@ class _SalonSideMenuDrawerState extends State<SalonSideMenuDrawer> {
       titleHy: 'Կարգավորումներ',
       titleRu: 'Настройки',
       icon: Icons.settings_rounded,
-      index: 8,
+      index: 7,
     ),
     SalonMenuItemData(
       titleEn: 'Log out',
       titleHy: 'Ելք',
       titleRu: 'Выйти',
       icon: Icons.logout_rounded,
-      index: 9,
+      index: 8,
     ),
   ];
 

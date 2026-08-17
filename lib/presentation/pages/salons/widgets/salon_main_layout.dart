@@ -24,7 +24,7 @@ class _SalonMainLayoutState extends State<SalonMainLayout> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
   void _onMenuItemSelected(int index) {
-    if (index == 9) {
+    if (index == 8) {
       _showLogoutConfirmation();
       return;
     }
@@ -72,12 +72,10 @@ class _SalonMainLayoutState extends State<SalonMainLayout> {
       case 4:
         return 'Services';
       case 5:
-        return 'Categories';
-      case 6:
         return 'Resources';
-      case 7:
+      case 6:
         return 'Offers';
-      case 8:
+      case 7:
         return 'Settings';
       default:
         return 'Overview';
@@ -97,12 +95,10 @@ class _SalonMainLayoutState extends State<SalonMainLayout> {
       case 4:
         return const SpecialistServicesPage();
       case 5:
-        return _buildGenericSection('Categories', Icons.format_list_bulleted_rounded, 'Manage service categories and catalog');
-      case 6:
         return const SalonResourcesPage();
-      case 7:
+      case 6:
         return const SpecialistOffersPage();
-      case 8:
+      case 7:
         return const ProfilePage();
       default:
         return const SalonDashboardWidget();
