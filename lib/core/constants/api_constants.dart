@@ -14,6 +14,7 @@ class ApiConstants {
   static const String closestSalons = '/salons/closest';
   static const String salonDashboard = '/salons/dashboard';
   static const String salonStaff = '/salons/staff';
+  static const String salonBranches = '/salons/branches';
 
   // Specialists Endpoints
   static const String specialists = '/specialists';
