@@ -67,9 +67,10 @@ class _SalonBranchesPageState extends State<SalonBranchesPage> {
 
   Future<void> _fetchSpecialists() async {
     try {
+      // 1. Fetch all specialists registered in Movaa
       final response = await sl<DioClient>().get(
         '/specialists',
-        queryParameters: _salonId.isNotEmpty ? {'salonId': _salonId, 'activeOnly': false} : {'activeOnly': false},
+        queryParameters: {'activeOnly': false},
       );
 
       if (response.statusCode == 200 && response.data is List && (response.data as List).isNotEmpty) {
@@ -78,14 +79,23 @@ class _SalonBranchesPageState extends State<SalonBranchesPage> {
       }
     } catch (_) {}
 
-    // Default registered specialists in Movaa if backend list is empty/offline
+    try {
+      // 2. Secondary fetch attempt if admin endpoint is available
+      final response = await sl<DioClient>().get('/admin/specialists', queryParameters: {'activeOnly': false});
+      if (response.statusCode == 200 && response.data is List && (response.data as List).isNotEmpty) {
+        _availableSpecialists = List<Map<String, dynamic>>.from(response.data);
+        return;
+      }
+    } catch (_) {}
+
+    // 3. Fallback registered specialists in Movaa if backend is offline
     _availableSpecialists = [
-      {'id': 'sp1', 'name': 'Անահիտ Հակոբյան', 'role': 'Վարսահարդար', 'avatar': 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150'},
-      {'id': 'sp2', 'name': 'Մանե Սարգսյան', 'role': 'Դիմահարդար', 'avatar': 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=150'},
-      {'id': 'sp3', 'name': 'Գոռ Գրիգորյան', 'role': 'Մատնահարդար', 'avatar': 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150'},
-      {'id': 'sp4', 'name': 'Տաթև Աբրահամյան', 'role': 'Կոսմետոլոգ', 'avatar': 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150'},
-      {'id': 'sp5', 'name': 'Լիլիթ Պետրոսյան', 'role': 'Մասաժիստ', 'avatar': 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150'},
-      {'id': 'sp6', 'name': 'Էլեն Կարապետյան', 'role': 'Էսթետիստ', 'avatar': 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=150'},
+      {'id': '11fc6914-32d1-4869-9c23-c0e3138cdf45', 'name': 'Անահիտ Թորոսյան', 'jobTitle': 'Վարսահարդար', 'avatar': 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150'},
+      {'id': 'feb4ae6a-4891-4fde-b44e-123456789abc', 'name': 'Լիանա Գևորգյան', 'jobTitle': 'Մատնահարդար', 'avatar': 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=150'},
+      {'id': '33333333-3333-3333-3333-333333333333', 'name': 'Աննա Հովակիմյան', 'jobTitle': 'Վարսահարդար', 'avatar': 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150'},
+      {'id': 'sp4', 'name': 'Տաթև Աբրահամյան', 'jobTitle': 'Կոսմետոլոգ', 'avatar': 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150'},
+      {'id': 'sp5', 'name': 'Լիլիթ Պետրոսյան', 'jobTitle': 'Մասաժիստ', 'avatar': 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150'},
+      {'id': 'sp6', 'name': 'Էլեն Կարապետյան', 'jobTitle': 'Էսթետիստ', 'avatar': 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=150'},
     ];
   }
 
@@ -441,6 +451,9 @@ class _SalonBranchesPageState extends State<SalonBranchesPage> {
                               children: _availableSpecialists.map((sp) {
                                 final spId = sp['id'].toString();
                                 final isSelected = selectedSpecialistIds.contains(spId);
+                                final roleStr = (sp['jobTitle'] ?? sp['jobTitleHy'] ?? sp['category'] ?? sp['role'] ?? '').toString();
+                                final roleLabel = roleStr.isNotEmpty ? ' ($roleStr)' : '';
+                                final avatarUrl = (sp['avatarUrl'] ?? sp['avatar'] ?? 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150').toString();
 
                                 return FilterChip(
                                   selected: isSelected,
@@ -452,11 +465,11 @@ class _SalonBranchesPageState extends State<SalonBranchesPage> {
                                     color: isSelected ? AppColors.primary : Colors.transparent,
                                   ),
                                   avatar: CircleAvatar(
-                                    backgroundImage: NetworkImage(sp['avatar'] ?? 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150'),
+                                    backgroundImage: NetworkImage(avatarUrl),
                                     radius: 12,
                                   ),
                                   label: Text(
-                                    '${sp['name']} (${sp['role'] ?? ''})',
+                                    '${sp['name']}$roleLabel',
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
