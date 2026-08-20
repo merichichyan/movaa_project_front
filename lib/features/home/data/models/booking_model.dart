@@ -38,28 +38,62 @@ class BookingModel {
   });
 
   factory BookingModel.fromJson(Map<String, dynamic> json) => BookingModel(
-        id: json['id']?.toString() ?? '',
-        specialistId: json['specialistId']?.toString() ?? '',
-        specialistName: json['specialistName']?.toString() ?? '',
-        serviceName: json['serviceName']?.toString() ?? '',
-        price: (json['price'] as num?)?.toDouble() ?? 0.0,
-        durationMinutes: json['durationMinutes'] as int? ?? 60,
+        id: json['id']?.toString() ?? json['Id']?.toString() ?? '',
+        specialistId: json['specialistId']?.toString() ?? json['SpecialistId']?.toString() ?? '',
+        specialistName: json['specialistName']?.toString() ?? json['SpecialistName']?.toString() ?? '',
+        serviceName: json['serviceName']?.toString() ?? json['ServiceName']?.toString() ?? '',
+        price: (json['price'] ?? json['Price'] as num?)?.toDouble() ?? 0.0,
+        durationMinutes: json['durationMinutes'] as int? ?? json['DurationMinutes'] as int? ?? 60,
         bookingDate: json['bookingDate'] != null 
             ? DateTime.parse(json['bookingDate'] as String).toLocal() 
             : DateTime.now(),
-        timeSlot: json['timeSlot']?.toString() ?? '',
-        userId: json['userId']?.toString() ?? '',
-        userEmail: json['userEmail']?.toString() ?? '',
-        userName: json['userName']?.toString() ?? '',
-        userPhone: json['userPhone']?.toString() ?? '',
+        timeSlot: json['timeSlot']?.toString() ?? json['TimeSlot']?.toString() ?? '',
+        userId: json['userId']?.toString() ?? json['UserId']?.toString() ?? '',
+        userEmail: json['userEmail']?.toString() ?? json['UserEmail']?.toString() ?? '',
+        userName: _extractNonEmpty([
+          json['clientName'],
+          json['ClientName'],
+          json['customerName'],
+          json['CustomerName'],
+          json['fullName'],
+          json['FullName'],
+          json['userName'],
+          json['UserName'],
+          json['name'],
+          json['Name'],
+        ]),
+        userPhone: _extractNonEmpty([
+          json['clientPhone'],
+          json['ClientPhone'],
+          json['customerPhone'],
+          json['CustomerPhone'],
+          json['userPhone'],
+          json['UserPhone'],
+          json['phone'],
+          json['Phone'],
+          json['phoneNumber'],
+          json['PhoneNumber'],
+        ]),
         createdAt: json['createdAt'] != null 
             ? DateTime.parse(json['createdAt'] as String).toLocal() 
             : DateTime.now(),
-        isNoShow: json['isNoShow'] as bool? ?? false,
-        salonId: json['salonId']?.toString(),
-        salonName: json['salonName']?.toString(),
-        status: json['status']?.toString() ?? 'Confirmed',
+        isNoShow: json['isNoShow'] as bool? ?? json['IsNoShow'] as bool? ?? false,
+        salonId: json['salonId']?.toString() ?? json['SalonId']?.toString(),
+        salonName: json['salonName']?.toString() ?? json['SalonName']?.toString(),
+        status: json['status']?.toString() ?? json['Status']?.toString() ?? 'Confirmed',
       );
+
+  static String _extractNonEmpty(List<dynamic> values) {
+    for (final v in values) {
+      if (v != null) {
+        final str = v.toString().trim();
+        if (str.isNotEmpty && str.toLowerCase() != 'null') {
+          return str;
+        }
+      }
+    }
+    return '';
+  }
 
   Map<String, dynamic> toJson() => {
         'id': id,

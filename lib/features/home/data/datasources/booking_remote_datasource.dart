@@ -15,6 +15,8 @@ abstract class BookingRemoteDataSource {
     String? specialistName,
     String? salonId,
     String? salonName,
+    String? userName,
+    String? userPhone,
   });
 
   Future<List<BookingModel>> getSpecialistBookings(String specialistId);
@@ -40,6 +42,8 @@ class BookingRemoteDataSourceImpl implements BookingRemoteDataSource {
     String? specialistName,
     String? salonId,
     String? salonName,
+    String? userName,
+    String? userPhone,
   }) async {
     final token = await AuthTokenService.getToken();
     final response = await dioClient.post(
@@ -55,6 +59,30 @@ class BookingRemoteDataSourceImpl implements BookingRemoteDataSource {
         'timeSlot': timeSlot,
         'salonId': salonId,
         'salonName': salonName,
+        if (userName != null && userName.trim().isNotEmpty) ...{
+          'userName': userName.trim(),
+          'UserName': userName.trim(),
+          'clientName': userName.trim(),
+          'ClientName': userName.trim(),
+          'customerName': userName.trim(),
+          'CustomerName': userName.trim(),
+          'fullName': userName.trim(),
+          'FullName': userName.trim(),
+          'name': userName.trim(),
+          'Name': userName.trim(),
+        },
+        if (userPhone != null && userPhone.trim().isNotEmpty) ...{
+          'userPhone': userPhone.trim(),
+          'UserPhone': userPhone.trim(),
+          'clientPhone': userPhone.trim(),
+          'ClientPhone': userPhone.trim(),
+          'customerPhone': userPhone.trim(),
+          'CustomerPhone': userPhone.trim(),
+          'phone': userPhone.trim(),
+          'Phone': userPhone.trim(),
+          'phoneNumber': userPhone.trim(),
+          'PhoneNumber': userPhone.trim(),
+        },
       },
       options: Options(headers: {'Authorization': 'Bearer $token'}),
     );

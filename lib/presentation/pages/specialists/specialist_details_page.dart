@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:movaa_project_front/core/di/injection_container.dart';
 import 'package:movaa_project_front/features/home/data/datasources/booking_remote_datasource.dart';
 import 'package:movaa_project_front/features/home/data/models/booking_model.dart';
+import '../../widgets/booking/booking_logic_helper.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/l10n/app_dictionary.dart';
 import '../../../core/l10n/language_controller.dart';
@@ -228,170 +229,47 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
   }
 
   int _parseDurationMinutes(dynamic rawDuration) {
-    if (rawDuration == null) return 40;
-    if (rawDuration is int) return rawDuration;
-    if (rawDuration is double) return rawDuration.toInt();
+    return BookingLogicHelper.parseDurationMinutes(rawDuration);
+  }
 
-    final str = rawDuration.toString().trim();
-    if (str.isEmpty) return 40;
-
-    final directInt = int.tryParse(str);
-    if (directInt != null) return directInt;
-
-    final minMatch = RegExp(r'(\d+)\s*(?:min|mins|m)', caseSensitive: false).firstMatch(str);
-    if (minMatch != null) {
-      return int.parse(minMatch.group(1)!);
-    }
-
-    final hourMatch = RegExp(r'(\d+(?:\.\d+)?)\s*(?:hour|hours|h)', caseSensitive: false).firstMatch(str);
-    if (hourMatch != null) {
-      final hours = double.parse(hourMatch.group(1)!);
-      return (hours * 60).round();
-    }
-
-    final digitsOnly = str.replaceAll(RegExp(r'[^\d]'), '');
-    if (digitsOnly.isNotEmpty) {
-      return int.tryParse(digitsOnly) ?? 40;
-    }
-
-    return 40;
+  double _parsePrice(dynamic rawPrice) {
+    return BookingLogicHelper.parsePrice(rawPrice);
   }
 
   List<String> get _timeSlots {
+    if (_availableServices.isEmpty || _selectedService.isEmpty) return [];
     final rawDuration = _selectedService['durationMinutes'] ??
                         _selectedService['DurationMinutes'] ??
                         _selectedService['duration'] ??
                         _selectedService['Duration'];
-    final duration = _parseDurationMinutes(rawDuration);
-    
-    String startStr = '09:00';
-    String endStr = '18:00';
+    final duration = BookingLogicHelper.parseDurationMinutes(rawDuration);
 
     final activeWorkplace = _workplaces.isNotEmpty
         ? _workplaces[_selectedWorkplaceIndex.clamp(0, _workplaces.length - 1)]
         : null;
     final wh = activeWorkplace?['workingHours'] ?? widget.specialist['workingHours'] ?? widget.specialist['WorkingHours'];
-    if (wh != null && wh.toString().isNotEmpty) {
-      final regExp = RegExp(r'(\d{1,2}:\d{2})\s*(?:-|to)\s*(\d{1,2}:\d{2})', caseSensitive: false);
-      final match = regExp.firstMatch(wh.toString());
-      if (match != null) {
-        startStr = match.group(1)!;
-        endStr = match.group(2)!;
-      }
-    }
-    
-    int startHour = 9;
-    int startMinute = 0;
-    try {
-      final startParts = startStr.split(':');
-      startHour = int.parse(startParts[0]);
-      startMinute = int.parse(startParts[1]);
-    } catch (_) {}
-    
-    int endHour = 18;
-    int endMinute = 0;
-    try {
-      final endParts = endStr.split(':');
-      endHour = int.parse(endParts[0]);
-      endMinute = int.parse(endParts[1]);
-    } catch (_) {}
-    
-    final startTotalMinutes = startHour * 60 + startMinute;
-    final endTotalMinutes = endHour * 60 + endMinute;
-    
-    final List<String> slots = [];
-    int currentMinutes = startTotalMinutes;
-    
-    while (currentMinutes + duration <= endTotalMinutes) {
-      final slotStart = currentMinutes;
-      final slotEnd = currentMinutes + duration;
-      
-      final sh = slotStart ~/ 60;
-      final sm = slotStart % 60;
-      final eh = slotEnd ~/ 60;
-      final em = slotEnd % 60;
-      
-      final startSlotStr = '${sh.toString().padLeft(2, '0')}:${sm.toString().padLeft(2, '0')}';
-      final endSlotStr = '${eh.toString().padLeft(2, '0')}:${em.toString().padLeft(2, '0')}';
-      
-      slots.add('$startSlotStr-$endSlotStr');
-      currentMinutes = slotEnd + 5;
-    }
-    
-    return slots;
+
+    return BookingLogicHelper.generateDynamicTimeSlots(
+      durationMinutes: duration,
+      workingHours: wh?.toString(),
+    );
   }
 
   bool _isTimeSlotAvailableForDate(String slot, DateTime date) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final targetDay = DateTime(date.year, date.month, date.day);
-    
-    if (targetDay.isBefore(today)) return false;
-    
-    // Check if slot is in the past for today
-    if (targetDay.year == today.year && targetDay.month == today.month && targetDay.day == today.day) {
-      try {
-        final parts = slot.split('-');
-        final startPart = parts[0].trim();
-        final timeParts = startPart.split(':');
-        final startHour = int.parse(timeParts[0]);
-        final startMinute = int.parse(timeParts[1]);
-        
-        if (startHour < now.hour) return false;
-        if (startHour == now.hour && startMinute <= now.minute) return false;
-      } catch (_) {}
-    }
+    if (_availableServices.isEmpty || _selectedService.isEmpty) return false;
+    final specId = widget.specialist['id']?.toString() ?? widget.specialist['Id']?.toString();
+    final specName = widget.specialist['name']?.toString() ?? widget.specialist['Name']?.toString();
+    final servName = (_selectedService['name'] ?? _selectedService['titleHy'] ?? _selectedService['titleEn'] ?? '').toString();
 
-    // Check if slot overlaps with any existing booking for this specialist on this date
-    final slotRange = TimeRange.parse(slot);
-    if (slotRange != null) {
-      final dayBookings = _specialistBookings.where((booking) {
-        final bDate = booking.bookingDate.toLocal();
-        return bDate.year == targetDay.year &&
-               bDate.month == targetDay.month &&
-               bDate.day == targetDay.day;
-      }).toList();
-
-      for (final b in dayBookings) {
-        final bRange = TimeRange.parse(b.timeSlot);
-        if (bRange != null) {
-          final isSafe = (slotRange.endMinutes <= bRange.startMinutes) || (slotRange.startMinutes >= bRange.endMinutes);
-          if (!isSafe) {
-            return false; // Occupied / Booked slot for specialist
-          }
-        }
-      }
-
-      // Check salon-wide shared resource bookings (e.g. Pedicure chair / ոտնահարդարում)
-      final selectedServiceName = (_selectedService['name'] ?? _selectedService['titleHy'] ?? _selectedService['titleEn'] ?? '').toString().toLowerCase();
-
-      final daySalonBookings = _salonBookings.where((booking) {
-        final bDate = booking.bookingDate.toLocal();
-        return bDate.year == targetDay.year &&
-               bDate.month == targetDay.month &&
-               bDate.day == targetDay.day;
-      }).toList();
-
-      for (final b in daySalonBookings) {
-        final bServiceName = b.serviceName.toLowerCase();
-        // Check if the service uses shared salon equipment/chairs (e.g. pedicure / ոտնահարդարում)
-        final isSameSharedResourceService = (selectedServiceName.contains('ոտնահարդար') && bServiceName.contains('ոտնահարդար')) ||
-                                            (selectedServiceName.contains('pedicure') && bServiceName.contains('pedicure')) ||
-                                            (selectedServiceName.isNotEmpty && selectedServiceName == bServiceName);
-
-        if (isSameSharedResourceService) {
-          final bRange = TimeRange.parse(b.timeSlot);
-          if (bRange != null) {
-            final isSafe = (slotRange.endMinutes <= bRange.startMinutes) || (slotRange.startMinutes >= bRange.endMinutes);
-            if (!isSafe) {
-              return false; // Shared salon resource (e.g. pedicure chair) is occupied during overlapping interval
-            }
-          }
-        }
-      }
-    }
-
-    return true;
+    return !BookingLogicHelper.isSlotOccupied(
+      timeSlot: slot,
+      date: date,
+      specialistId: specId,
+      specialistName: specName,
+      specialistBookings: _specialistBookings,
+      salonBookings: _salonBookings,
+      selectedServiceName: servName,
+    );
   }
 
   @override
@@ -702,30 +580,32 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
       ),
     );
   }
-
-  double _parsePrice(dynamic rawPrice) {
-    if (rawPrice == null) return 0.0;
-    if (rawPrice is num) return rawPrice.toDouble();
-    final str = rawPrice.toString();
-    final cleanStr = str.replaceAll(',', '').replaceAll(RegExp(r'[^\d.]'), '');
-    return double.tryParse(cleanStr) ?? 0.0;
-  }
-
   void _onConfirmBooking() async {
-    if (_selectedTimeIndex < 0 || _selectedTimeIndex >= _timeSlots.length) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Խնդրում ենք ընտրել ժամը')),
-      );
-      return;
-    }
+    final selectedDateObj = (_dates.isNotEmpty && _selectedDateIndex >= 0 && _selectedDateIndex < _dates.length)
+        ? _dates[_selectedDateIndex]
+        : null;
+    final selectedDate = selectedDateObj != null ? (selectedDateObj['date'] as DateTime) : null;
+    final selectedTimeStr = (_selectedTimeIndex >= 0 && _selectedTimeIndex < _timeSlots.length)
+        ? _timeSlots[_selectedTimeIndex]
+        : null;
 
-    final selectedDateObj = _dates[_selectedDateIndex];
-    final selectedDate = selectedDateObj['date'] as DateTime;
-    final selectedTimeStr = _timeSlots[_selectedTimeIndex];
+    final validation = BookingLogicHelper.validateBookingData(
+      services: _availableServices,
+      selectedService: _selectedService,
+      selectedDate: selectedDate,
+      timeSlot: selectedTimeStr,
+      specialistId: widget.specialist['id']?.toString() ?? widget.specialist['Id']?.toString(),
+      specialistName: widget.specialist['name']?.toString() ?? widget.specialist['Name']?.toString(),
+      existingBookings: _specialistBookings,
+      salonBookings: _salonBookings,
+    );
 
-    if (!_isTimeSlotAvailableForDate(selectedTimeStr, selectedDate)) {
+    if (!validation.isValid || selectedDate == null || selectedTimeStr == null || selectedDateObj == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Այս ժամը զբաղված է')),
+        SnackBar(
+          content: Text(validation.errorMessage ?? 'Անվավեր ամրագրում'),
+          backgroundColor: const Color(0xFFFF4D4D),
+        ),
       );
       return;
     }
@@ -1191,7 +1071,7 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
                 width: double.infinity,
                 height: 50,
                 child: ElevatedButton(
-                  onPressed: _isBooking ? null : _onConfirmBooking,
+                  onPressed: (_isBooking || _availableServices.isEmpty) ? null : _onConfirmBooking,
                   style: ElevatedButton.styleFrom(
                     padding: EdgeInsets.zero,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
@@ -1199,9 +1079,11 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
                   ),
                   child: Ink(
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF7557FF), Color(0xFFFF6B9A)],
-                      ),
+                      gradient: _availableServices.isEmpty
+                          ? const LinearGradient(colors: [Colors.grey, Colors.grey])
+                          : const LinearGradient(
+                              colors: [Color(0xFF7557FF), Color(0xFFFF6B9A)],
+                            ),
                       borderRadius: BorderRadius.circular(25),
                     ),
                     child: Container(
@@ -1213,8 +1095,10 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
                               child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                             )
                           : Text(
-                              _t('continueBtn'),
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15, letterSpacing: 0.5),
+                              _availableServices.isEmpty
+                                  ? _t('No services available')
+                                  : _t('continueBtn'),
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14, letterSpacing: 0.5),
                             ),
                     ),
                   ),
@@ -1368,39 +1252,6 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
       ),
     );
   }
-
-
-
 }
 
-class TimeRange {
-  final int startMinutes;
-  final int endMinutes;
 
-  const TimeRange(this.startMinutes, this.endMinutes);
-
-  static TimeRange? parse(String slot) {
-    try {
-      final parts = slot.split('-');
-      if (parts.length != 2) return null;
-
-      final startParts = parts[0].trim().split(':');
-      final endParts = parts[1].trim().split(':');
-
-      final startH = int.parse(startParts[0]);
-      final startM = int.parse(startParts[1]);
-      final endH = int.parse(endParts[0]);
-      final endM = int.parse(endParts[1]);
-
-      return TimeRange(startH * 60 + startM, endH * 60 + endM);
-    } catch (_) {
-      return null;
-    }
-  }
-
-  bool overlaps(TimeRange other) {
-    final maxStart = startMinutes > other.startMinutes ? startMinutes : other.startMinutes;
-    final minEnd = endMinutes < other.endMinutes ? endMinutes : other.endMinutes;
-    return maxStart < minEnd;
-  }
-}
