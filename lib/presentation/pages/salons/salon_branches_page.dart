@@ -660,9 +660,9 @@ class _SalonBranchesPageState extends State<SalonBranchesPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FD),
-      body: SafeArea(
+    return Container(
+      color: const Color(0xFFF8F9FD),
+      child: SafeArea(
         child: _isLoading
             ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
             : Padding(

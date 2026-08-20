@@ -1416,9 +1416,9 @@ class _ProfilePageState extends State<ProfilePage> {
         ? _fullName!
         : _t('defaultUserName');
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FC),
-      body: _isLoading
+    return Container(
+      color: const Color(0xFFF7F8FC),
+      child: _isLoading
           ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
           : SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(20, 24, 20, 40),

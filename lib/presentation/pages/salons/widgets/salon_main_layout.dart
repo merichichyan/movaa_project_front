@@ -9,6 +9,7 @@ import '../../profile/specialist_offers_page.dart';
 import '../../splash/splash_page.dart';
 import '../salon_branches_page.dart';
 import '../salon_resources_page.dart';
+import '../salon_team_page.dart';
 import 'salon_dashboard_widget.dart';
 import 'salon_side_menu_drawer.dart';
 
@@ -89,7 +90,7 @@ class _SalonMainLayoutState extends State<SalonMainLayout> {
       case 1:
         return const MyBookingsPage();
       case 2:
-        return _buildGenericSection('Team', Icons.people_outline_rounded, 'Manage your salon team and specialists');
+        return const SalonTeamPage();
       case 3:
         return const SalonBranchesPage();
       case 4:

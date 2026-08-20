@@ -237,9 +237,9 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
     final completedCount = workplaceBookings.where((b) => _isCompleted(b)).length;
     final cancelledCount = workplaceBookings.where((b) => _isCancelled(b)).length;
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF9FAFB),
-      body: SafeArea(
+    return Container(
+      color: const Color(0xFFF9FAFB),
+      child: SafeArea(
         child: Column(
           children: [
             // ── TOP HEADER ──

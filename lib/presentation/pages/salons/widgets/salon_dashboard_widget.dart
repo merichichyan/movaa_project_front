@@ -310,6 +310,7 @@ class _SalonDashboardWidgetState extends State<SalonDashboardWidget> {
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF6366F1),
+                minimumSize: const Size(0, 36),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 elevation: 0,
