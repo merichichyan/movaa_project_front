@@ -105,13 +105,6 @@ class _SalonSideMenuDrawerState extends State<SalonSideMenuDrawer> {
       index: 3,
     ),
     SalonMenuItemData(
-      titleEn: 'Services',
-      titleHy: 'Ծառայություններ',
-      titleRu: 'Услуги',
-      icon: Icons.design_services_rounded,
-      index: 4,
-    ),
-    SalonMenuItemData(
       titleEn: 'Resources',
       titleHy: 'Ռեսուրսներ',
       titleRu: 'Ресурсы',

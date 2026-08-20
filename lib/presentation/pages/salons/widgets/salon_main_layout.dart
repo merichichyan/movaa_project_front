@@ -6,7 +6,6 @@ import '../../../../core/theme/app_colors.dart';
 import '../../bookings/my_bookings_page.dart';
 import '../../profile/profile_page.dart';
 import '../../profile/specialist_offers_page.dart';
-import '../../specialists/specialist_services_page.dart';
 import '../../splash/splash_page.dart';
 import '../salon_branches_page.dart';
 import '../salon_resources_page.dart';
@@ -94,7 +93,7 @@ class _SalonMainLayoutState extends State<SalonMainLayout> {
       case 3:
         return const SalonBranchesPage();
       case 4:
-        return const SpecialistServicesPage();
+        return _buildGenericSection('Services', Icons.design_services_outlined, 'Manage salon services');
       case 5:
         return const SalonResourcesPage();
       case 6:
