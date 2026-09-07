@@ -28,7 +28,7 @@
     },
     {
       "name": "json_serializable",
-      "version": "6.14.0",
+      "version": "6.14.1",
       "dependencies": [
         "analyzer",
         "async",
@@ -164,7 +164,7 @@
     },
     {
       "name": "dio",
-      "version": "5.10.0",
+      "version": "5.11.1",
       "dependencies": [
         "async",
         "collection",
@@ -221,7 +221,7 @@
     },
     {
       "name": "source_helper",
-      "version": "1.3.12",
+      "version": "1.3.13",
       "dependencies": [
         "analyzer",
         "source_gen"
@@ -244,7 +244,7 @@
     },
     {
       "name": "pubspec_parse",
-      "version": "1.5.0",
+      "version": "1.6.0",
       "dependencies": [
         "checked_yaml",
         "collection",
@@ -255,7 +255,7 @@
     },
     {
       "name": "pub_semver",
-      "version": "2.2.0",
+      "version": "2.2.1",
       "dependencies": [
         "collection"
       ]
@@ -286,7 +286,7 @@
     },
     {
       "name": "build_config",
-      "version": "1.3.1",
+      "version": "1.3.3",
       "dependencies": [
         "checked_yaml",
         "json_annotation",
@@ -334,7 +334,7 @@
     },
     {
       "name": "yaml",
-      "version": "3.1.3",
+      "version": "3.1.4",
       "dependencies": [
         "collection",
         "source_span",
@@ -362,7 +362,7 @@
     },
     {
       "name": "stream_transform",
-      "version": "2.1.1",
+      "version": "2.1.2",
       "dependencies": []
     },
     {
@@ -388,7 +388,7 @@
     },
     {
       "name": "pool",
-      "version": "1.5.2",
+      "version": "1.5.3",
       "dependencies": [
         "async",
         "stack_trace"
@@ -403,7 +403,7 @@
     },
     {
       "name": "mime",
-      "version": "2.0.0",
+      "version": "2.1.0",
       "dependencies": []
     },
     {
@@ -413,7 +413,7 @@
     },
     {
       "name": "io",
-      "version": "1.0.5",
+      "version": "1.1.0",
       "dependencies": [
         "meta",
         "path",
@@ -436,7 +436,7 @@
     },
     {
       "name": "glob",
-      "version": "2.1.3",
+      "version": "2.2.0",
       "dependencies": [
         "async",
         "collection",
@@ -466,7 +466,7 @@
     },
     {
       "name": "built_value",
-      "version": "8.12.6",
+      "version": "8.13.0",
       "dependencies": [
         "built_collection",
         "collection",
@@ -481,20 +481,23 @@
     },
     {
       "name": "build_daemon",
-      "version": "4.1.2",
+      "version": "4.1.6",
       "dependencies": [
         "built_collection",
         "built_value",
         "crypto",
         "http_multi_server",
         "logging",
+        "package_config",
         "path",
         "pool",
+        "pub_semver",
         "shelf",
         "shelf_web_socket",
         "stream_transform",
         "watcher",
-        "web_socket_channel"
+        "web_socket_channel",
+        "yaml"
       ]
     },
     {
@@ -578,9 +581,10 @@
     },
     {
       "name": "url_launcher_windows",
-      "version": "3.1.5",
+      "version": "3.1.6",
       "dependencies": [
         "flutter",
+        "meta",
         "url_launcher_platform_interface"
       ]
     },
@@ -604,31 +608,34 @@
     },
     {
       "name": "url_launcher_macos",
-      "version": "3.2.5",
+      "version": "3.2.6",
       "dependencies": [
         "flutter",
+        "meta",
         "url_launcher_platform_interface"
       ]
     },
     {
       "name": "url_launcher_linux",
-      "version": "3.2.2",
+      "version": "3.2.3",
       "dependencies": [
         "flutter",
+        "meta",
         "url_launcher_platform_interface"
       ]
     },
     {
       "name": "url_launcher_ios",
-      "version": "6.4.1",
+      "version": "6.4.2",
       "dependencies": [
         "flutter",
+        "meta",
         "url_launcher_platform_interface"
       ]
     },
     {
       "name": "url_launcher_android",
-      "version": "6.3.32",
+      "version": "6.3.33",
       "dependencies": [
         "flutter",
         "meta",
@@ -642,7 +649,7 @@
     },
     {
       "name": "cross_file",
-      "version": "0.3.5+4",
+      "version": "0.3.5+5",
       "dependencies": [
         "meta",
         "web"
@@ -725,15 +732,16 @@
     },
     {
       "name": "shared_preferences_foundation",
-      "version": "2.5.6",
+      "version": "2.5.7",
       "dependencies": [
         "flutter",
+        "meta",
         "shared_preferences_platform_interface"
       ]
     },
     {
       "name": "shared_preferences_android",
-      "version": "2.4.27",
+      "version": "2.4.28",
       "dependencies": [
         "flutter",
         "meta",
@@ -742,7 +750,7 @@
     },
     {
       "name": "dio_web_adapter",
-      "version": "2.2.0",
+      "version": "2.2.2",
       "dependencies": [
         "dio",
         "http_parser",
@@ -934,13 +942,15 @@
     },
     {
       "name": "vm_service",
-      "version": "15.2.0",
+      "version": "15.3.0",
       "dependencies": []
     },
     {
       "name": "platform",
-      "version": "3.1.6",
-      "dependencies": []
+      "version": "3.2.0",
+      "dependencies": [
+        "meta"
+      ]
     },
     {
       "name": "xdg_directories",
