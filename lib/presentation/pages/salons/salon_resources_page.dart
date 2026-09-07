@@ -670,11 +670,11 @@ class _SalonResourcesPageState extends State<SalonResourcesPage> with SingleTick
             },
           ),
           Padding(
-            padding: const EdgeInsets.only(right: 16, top: 8, bottom: 8),
+            padding: const EdgeInsets.only(right: 12, top: 8, bottom: 8),
             child: GestureDetector(
               onTap: () => _showAddEditResourceModal(),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(colors: [_kGradientStart, _kGradientEnd]),
                   borderRadius: BorderRadius.circular(12),
@@ -684,8 +684,8 @@ class _SalonResourcesPageState extends State<SalonResourcesPage> with SingleTick
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     const Icon(Icons.add_rounded, color: Colors.white, size: 18),
-                    const SizedBox(width: 4),
-                    Text(_tr('Ավելացնել Ռեսուրս', 'Add Resource', 'Добавить Ресурс'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
+                    const SizedBox(width: 2),
+                    Text(_tr('Ավելացնել', 'Add', 'Добавить'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
                   ],
                 ),
               ),
@@ -813,23 +813,23 @@ class _SalonResourcesPageState extends State<SalonResourcesPage> with SingleTick
         ],
       ),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(14),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Icon Badge
             Container(
-              width: 48,
-              height: 48,
+              width: 44,
+              height: 44,
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: isActive ? [_kGradientStart.withValues(alpha: 0.15), _kGradientEnd.withValues(alpha: 0.15)] : [Colors.grey[200]!, Colors.grey[200]!],
                 ),
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: Icon(_getResourceIcon(name), color: isActive ? AppColors.primary : Colors.grey[500], size: 24),
+              child: Icon(_getResourceIcon(name), color: isActive ? AppColors.primary : Colors.grey[500], size: 22),
             ),
-            const SizedBox(width: 14),
+            const SizedBox(width: 10),
 
             // Info
             Expanded(
@@ -842,7 +842,7 @@ class _SalonResourcesPageState extends State<SalonResourcesPage> with SingleTick
                         child: Text(
                           name,
                           style: TextStyle(
-                            fontSize: 15,
+                            fontSize: 14,
                             fontWeight: FontWeight.bold,
                             color: isActive ? AppColors.textPrimary : AppColors.textSecondary,
                             decoration: isActive ? null : TextDecoration.lineThrough,
@@ -850,10 +850,10 @@ class _SalonResourcesPageState extends State<SalonResourcesPage> with SingleTick
                         ),
                       ),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
                           color: AppColors.primary.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
                           '${_tr("Քանակ", "Qty", "Кол-во")}: $qty',
@@ -902,36 +902,42 @@ class _SalonResourcesPageState extends State<SalonResourcesPage> with SingleTick
                 ],
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 6),
 
             // Actions
             Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Switch(
-                  value: isActive,
-                  activeThumbColor: AppColors.primary,
-                  onChanged: (_) => _toggleResourceActive(item),
+                Transform.scale(
+                  scale: 0.85,
+                  child: Switch(
+                    value: isActive,
+                    activeThumbColor: AppColors.primary,
+                    onChanged: (_) => _toggleResourceActive(item),
+                  ),
                 ),
-                Row(
+                Wrap(
+                  spacing: 0,
                   children: [
                     IconButton(
                       icon: const Icon(Icons.link_rounded, size: 18, color: AppColors.primary),
                       tooltip: _tr('Կապել Ծառայության Հետ', 'Bind to Service', 'Связать с услугой'),
                       onPressed: () => _showBindServiceModal(item),
                       constraints: const BoxConstraints(),
-                      padding: const EdgeInsets.all(6),
+                      padding: const EdgeInsets.all(4),
                     ),
                     IconButton(
                       icon: const Icon(Icons.edit_outlined, size: 18, color: AppColors.primary),
                       onPressed: () => _showAddEditResourceModal(item),
                       constraints: const BoxConstraints(),
-                      padding: const EdgeInsets.all(6),
+                      padding: const EdgeInsets.all(4),
                     ),
                     IconButton(
                       icon: const Icon(Icons.delete_outline_rounded, size: 18, color: AppColors.error),
                       onPressed: () => _deleteResource(item),
                       constraints: const BoxConstraints(),
-                      padding: const EdgeInsets.all(6),
+                      padding: const EdgeInsets.all(4),
                     ),
                   ],
                 ),

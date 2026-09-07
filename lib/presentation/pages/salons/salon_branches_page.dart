@@ -318,26 +318,50 @@ class _SalonBranchesPageState extends State<SalonBranchesPage> {
                           const SizedBox(height: 14),
 
                           // Phone & Working Hours Row
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _buildTextField(
-                                  controller: phoneController,
-                                  label: _tr('Հեռախոսահամար', 'Phone', 'Телефон'),
-                                  icon: Icons.phone_rounded,
-                                  hint: '+374 10 ...',
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: _buildTextField(
-                                  controller: workingHoursController,
-                                  label: _tr('Աշխատանքային ժամեր', 'Working Hours', 'Рабочие часы'),
-                                  icon: Icons.access_time_rounded,
-                                  hint: '09:00 - 20:00',
-                                ),
-                              ),
-                            ],
+                          LayoutBuilder(
+                            builder: (context, constraints) {
+                              final isNarrowRow = constraints.maxWidth < 340;
+                              if (isNarrowRow) {
+                                return Column(
+                                  children: [
+                                    _buildTextField(
+                                      controller: phoneController,
+                                      label: _tr('Հեռախոսահամար', 'Phone', 'Телефон'),
+                                      icon: Icons.phone_rounded,
+                                      hint: '+374 10 ...',
+                                    ),
+                                    const SizedBox(height: 14),
+                                    _buildTextField(
+                                      controller: workingHoursController,
+                                      label: _tr('Աշխատանքային ժամեր', 'Working Hours', 'Рабочие часы'),
+                                      icon: Icons.access_time_rounded,
+                                      hint: '09:00 - 20:00',
+                                    ),
+                                  ],
+                                );
+                              }
+                              return Row(
+                                children: [
+                                  Expanded(
+                                    child: _buildTextField(
+                                      controller: phoneController,
+                                      label: _tr('Հեռախոսահամար', 'Phone', 'Телефон'),
+                                      icon: Icons.phone_rounded,
+                                      hint: '+374 10 ...',
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: _buildTextField(
+                                      controller: workingHoursController,
+                                      label: _tr('Աշխատանքային ժամեր', 'Working Hours', 'Рабочие часы'),
+                                      icon: Icons.access_time_rounded,
+                                      hint: '09:00 - 20:00',
+                                    ),
+                                  ),
+                                ],
+                              );
+                            },
                           ),
                           const SizedBox(height: 20),
 
@@ -346,9 +370,11 @@ class _SalonBranchesPageState extends State<SalonBranchesPage> {
                             children: [
                               const Icon(Icons.share_rounded, size: 18, color: AppColors.primary),
                               const SizedBox(width: 8),
-                              Text(
-                                _tr('Սոց. էջեր (սրահի տվյալները լրացվում են ավտոմատ)', 'Social Links (Auto-inherited from Salon)', 'Соц. сети (автоматом из салона)'),
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.primary),
+                              Expanded(
+                                child: Text(
+                                  _tr('Սոց. էջեր (սրահի տվյալները լրացվում են ավտոմատ)', 'Social Links (Auto-inherited from Salon)', 'Соц. сети (автоматом из салона)'),
+                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.primary),
+                                ),
                               ),
                             ],
                           ),
@@ -372,18 +398,18 @@ class _SalonBranchesPageState extends State<SalonBranchesPage> {
 
                           // Specialist Assignment Section
                           Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Row(
-                                children: [
-                                  const Icon(Icons.people_alt_rounded, size: 18, color: AppColors.primary),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    _tr('Կցված մասնագետներ (${selectedSpecialistIds.length})', 'Assigned Specialists (${selectedSpecialistIds.length})', 'Прикрепленные специалисты (${selectedSpecialistIds.length})'),
-                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5, color: AppColors.textPrimary),
-                                  ),
-                                ],
+                              const Icon(Icons.people_alt_rounded, size: 18, color: AppColors.primary),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  _tr('Կցված մասնագետներ (${selectedSpecialistIds.length})', 'Assigned Specialists (${selectedSpecialistIds.length})', 'Прикрепленные специалисты (${selectedSpecialistIds.length})'),
+                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5, color: AppColors.textPrimary),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
+                              const SizedBox(width: 6),
                               Text(
                                 _tr('Մուվայի մասնագետներ', 'Movaa Specialists', 'Специалисты Movaa'),
                                 style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),

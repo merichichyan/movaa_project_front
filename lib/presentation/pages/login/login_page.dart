@@ -117,35 +117,38 @@ class _LoginPageContentState extends State<_LoginPageContent> {
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.phone_in_talk_rounded, color: AppColors.primary, size: 24),
-                    const SizedBox(width: 12),
-                    const SelectableText(
-                      '+374 91 11 11 11',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.textPrimary,
-                        letterSpacing: 0.5,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.phone_in_talk_rounded, color: AppColors.primary, size: 24),
+                      const SizedBox(width: 12),
+                      const SelectableText(
+                        '+374 91 11 11 11',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.textPrimary,
+                          letterSpacing: 0.5,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton(
-                      icon: const Icon(Icons.copy_rounded, color: AppColors.primary, size: 20),
-                      tooltip: 'Copy phone number',
-                      onPressed: () {
-                        Clipboard.setData(const ClipboardData(text: '+37491111111'));
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Հեռախոսահամարը պատճենված է'),
-                            duration: Duration(seconds: 2),
-                          ),
-                        );
-                      },
-                    ),
-                  ],
+                      const SizedBox(width: 8),
+                      IconButton(
+                        icon: const Icon(Icons.copy_rounded, color: AppColors.primary, size: 20),
+                        tooltip: 'Copy phone number',
+                        onPressed: () {
+                          Clipboard.setData(const ClipboardData(text: '+37491111111'));
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Հեռախոսահամարը պատճենված է'),
+                              duration: Duration(seconds: 2),
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 24),

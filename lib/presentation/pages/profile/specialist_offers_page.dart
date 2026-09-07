@@ -264,57 +264,61 @@ class _SpecialistOffersPageState extends State<SpecialistOffersPage> with Single
                   const SizedBox(height: 24),
 
                   // ── Section 1: Title (trilingual) ──
-                  Row(children: [
-                    _SectionLabel(_tr('1. Վերնագիր (Եռալեզու)', '1. Title (Trilingual)', '1. Заголовок (3 языка)')),
-                    const Spacer(),
-                    // Auto-translate chip
-                    GestureDetector(
-                      onTap: isTranslating ? null : () async {
-                        setModalState(() => isTranslating = true);
-                        try {
-                          final hyTitle = titleHyController.text.trim();
-                          if (hyTitle.isNotEmpty) {
-                            titleEnController.text = await TranslationService.translate(hyTitle, targetLang: 'en', sourceLang: 'hy');
-                            titleRuController.text = await TranslationService.translate(hyTitle, targetLang: 'ru', sourceLang: 'hy');
-                          }
-                          final hySub = subtitleHyController.text.trim();
-                          if (hySub.isNotEmpty) {
-                            subtitleEnController.text = await TranslationService.translate(hySub, targetLang: 'en', sourceLang: 'hy');
-                            subtitleRuController.text = await TranslationService.translate(hySub, targetLang: 'ru', sourceLang: 'hy');
-                          }
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                              content: Text(_tr('✨ Թարգմանությունը կատարվեց', '✨ Translation done', '✨ Перевод выполнен')),
-                              backgroundColor: AppColors.success,
-                              behavior: SnackBarBehavior.floating,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                            ));
-                          }
-                        } catch (_) {
-                        } finally {
-                          setModalState(() => isTranslating = false);
-                        }
-                      },
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                        decoration: BoxDecoration(
-                          gradient: isTranslating ? null : const LinearGradient(colors: [Color(0xFFEDE8FF), Color(0xFFF5F0FF)]),
-                          color: isTranslating ? const Color(0xFFF3F0FF) : null,
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
-                        ),
-                        child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          isTranslating
-                              ? const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary))
-                              : const Icon(Icons.auto_awesome_rounded, size: 13, color: AppColors.primary),
-                          const SizedBox(width: 5),
-                          Text(_tr('⚡ Ավտո-Թարգմանել', '⚡ Auto-Translate', '⚡ Перевод'),
-                              style: const TextStyle(fontSize: 11, color: AppColors.primary, fontWeight: FontWeight.bold)),
-                        ]),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _SectionLabel(_tr('1. Վերնագիր (Եռալեզու)', '1. Title (Trilingual)', '1. Заголовок (3 языка)')),
                       ),
-                    ),
-                  ]),
+                      const SizedBox(width: 8),
+                      // Auto-translate chip
+                      GestureDetector(
+                        onTap: isTranslating ? null : () async {
+                          setModalState(() => isTranslating = true);
+                          try {
+                            final hyTitle = titleHyController.text.trim();
+                            if (hyTitle.isNotEmpty) {
+                              titleEnController.text = await TranslationService.translate(hyTitle, targetLang: 'en', sourceLang: 'hy');
+                              titleRuController.text = await TranslationService.translate(hyTitle, targetLang: 'ru', sourceLang: 'hy');
+                            }
+                            final hySub = subtitleHyController.text.trim();
+                            if (hySub.isNotEmpty) {
+                              subtitleEnController.text = await TranslationService.translate(hySub, targetLang: 'en', sourceLang: 'hy');
+                              subtitleRuController.text = await TranslationService.translate(hySub, targetLang: 'ru', sourceLang: 'hy');
+                            }
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                content: Text(_tr('✨ Թարգմանությունը կատարվեց', '✨ Translation done', '✨ Перевод выполнен')),
+                                backgroundColor: AppColors.success,
+                                behavior: SnackBarBehavior.floating,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              ));
+                            }
+                          } catch (_) {
+                          } finally {
+                            setModalState(() => isTranslating = false);
+                          }
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                          decoration: BoxDecoration(
+                            gradient: isTranslating ? null : const LinearGradient(colors: [Color(0xFFEDE8FF), Color(0xFFF5F0FF)]),
+                            color: isTranslating ? const Color(0xFFF3F0FF) : null,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
+                          ),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            isTranslating
+                                ? const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary))
+                                : const Icon(Icons.auto_awesome_rounded, size: 13, color: AppColors.primary),
+                            const SizedBox(width: 4),
+                            Text(_tr('⚡ Ավտո-Թարգմանել', '⚡ Auto-Translate', '⚡ Перевод'),
+                                style: const TextStyle(fontSize: 10.5, color: AppColors.primary, fontWeight: FontWeight.bold)),
+                          ]),
+                        ),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 8),
 
                   // Language tabs: 🇦🇲 HY | 🇬🇧 EN | 🇷🇺 RU

@@ -451,59 +451,64 @@ class _SpecialistDashboardWidgetState extends State<SpecialistDashboardWidget> {
     final avgPriceFormatted = '${_avgTicketPrice.toInt().toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]},')} ֏';
     final retentionFormatted = '${_clientRetentionRate.toStringAsFixed(0)}%';
 
-    return GridView.count(
-      crossAxisCount: 2,
-      crossAxisSpacing: 12,
-      mainAxisSpacing: 12,
-      childAspectRatio: 1.1,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      children: [
-        // Revenue Card
-        _buildKpiCard(
-          title: _tr('Եկամուտ (Կանխիկ)', 'Revenue (Cash)', 'Доход (Наличные)'),
-          value: revenueFormatted,
-          subtitle: '${_tr('Միջին չեկ', 'Avg ticket', 'Средний чек')}: $avgPriceFormatted',
-          icon: Icons.payments_rounded,
-          iconColor: const Color(0xFF10B981),
-          badgeText: _tr('Կանխիկ', 'Cash', 'Наличные'),
-          badgeColor: const Color(0xFFD1FAE5),
-          badgeTextColor: const Color(0xFF047857),
-        ),
-        // Occupancy Card
-        _buildKpiCard(
-          title: _tr('Զբաղվածություն', 'Occupancy', 'Занятость'),
-          value: '${_occupancyRate.toStringAsFixed(0)}%',
-          subtitle: _tr('Ծանրաբեռնվածություն', 'Workload', 'Нагрузка'),
-          icon: Icons.pie_chart_rounded,
-          iconColor: const Color(0xFFF59E0B),
-          badgeText: _occupancyRate >= 70 ? 'High' : 'Normal',
-          badgeColor: const Color(0xFFFEF3C7),
-          badgeTextColor: const Color(0xFFB45309),
-        ),
-        // Total Appointments
-        _buildKpiCard(
-          title: _tr('Ամրագրումներ', 'Appointments', 'Записи'),
-          value: '$_totalBookingsCount',
-          subtitle: _tr('Ամրագրումների քանակ', 'Total count', 'Количество записей'),
-          icon: Icons.calendar_month_rounded,
-          iconColor: const Color(0xFF6E4AFF),
-          badgeText: _tr('Իրական', 'Real', 'Реальные'),
-          badgeColor: const Color(0xFFEDE9FE),
-          badgeTextColor: const Color(0xFF6D28D9),
-        ),
-        // Retention Rate
-        _buildKpiCard(
-          title: _tr('Վերադարձելիություն', 'Retention', 'Возвратность'),
-          value: retentionFormatted,
-          subtitle: _tr('Կրկնվող հաճախորդներ', 'Repeat clients', 'Постоянные клиенты'),
-          icon: Icons.repeat_rounded,
-          iconColor: const Color(0xFF3B82F6),
-          badgeText: _tr('Հաճախորդներ', 'Clients', 'Клиенты'),
-          badgeColor: const Color(0xFFDBEAFE),
-          badgeTextColor: const Color(0xFF1D4ED8),
-        ),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isNarrow = constraints.maxWidth <= 360;
+        return GridView.count(
+          crossAxisCount: isNarrow ? 1 : 2,
+          crossAxisSpacing: 12,
+          mainAxisSpacing: 12,
+          childAspectRatio: isNarrow ? 2.4 : 1.1,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          children: [
+            // Revenue Card
+            _buildKpiCard(
+              title: _tr('Եկամուտ (Կանխիկ)', 'Revenue (Cash)', 'Доход (Наличные)'),
+              value: revenueFormatted,
+              subtitle: '${_tr('Միջին չեկ', 'Avg ticket', 'Средний чек')}: $avgPriceFormatted',
+              icon: Icons.payments_rounded,
+              iconColor: const Color(0xFF10B981),
+              badgeText: _tr('Կանխիկ', 'Cash', 'Наличные'),
+              badgeColor: const Color(0xFFD1FAE5),
+              badgeTextColor: const Color(0xFF047857),
+            ),
+            // Occupancy Card
+            _buildKpiCard(
+              title: _tr('Զբաղվածություն', 'Occupancy', 'Занятость'),
+              value: '${_occupancyRate.toStringAsFixed(0)}%',
+              subtitle: _tr('Ծանրաբեռնվածություն', 'Workload', 'Нагрузка'),
+              icon: Icons.pie_chart_rounded,
+              iconColor: const Color(0xFFF59E0B),
+              badgeText: _occupancyRate >= 70 ? 'High' : 'Normal',
+              badgeColor: const Color(0xFFFEF3C7),
+              badgeTextColor: const Color(0xFFB45309),
+            ),
+            // Total Appointments
+            _buildKpiCard(
+              title: _tr('Ամրագրումներ', 'Appointments', 'Записи'),
+              value: '$_totalBookingsCount',
+              subtitle: _tr('Ամրագրումների քանակ', 'Total count', 'Количество записей'),
+              icon: Icons.calendar_month_rounded,
+              iconColor: const Color(0xFF6E4AFF),
+              badgeText: _tr('Իրական', 'Real', 'Реальные'),
+              badgeColor: const Color(0xFFEDE9FE),
+              badgeTextColor: const Color(0xFF6D28D9),
+            ),
+            // Retention Rate
+            _buildKpiCard(
+              title: _tr('Վերադարձելիություն', 'Retention', 'Возвратность'),
+              value: retentionFormatted,
+              subtitle: _tr('Կրկնվող հաճախորդներ', 'Repeat clients', 'Постоянные клиенты'),
+              icon: Icons.repeat_rounded,
+              iconColor: const Color(0xFF3B82F6),
+              badgeText: _tr('Հաճախորդներ', 'Clients', 'Клиенты'),
+              badgeColor: const Color(0xFFDBEAFE),
+              badgeTextColor: const Color(0xFF1D4ED8),
+            ),
+          ],
+        );
+      },
     );
   }
 

@@ -198,11 +198,12 @@ class _SalonTeamPageState extends State<SalonTeamPage> {
         return StatefulBuilder(
           builder: (context, setModalState) {
             return AlertDialog(
+              insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
               titlePadding: EdgeInsets.zero,
-              contentPadding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
+              contentPadding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
               title: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
                     colors: [_kPrimary, _kPrimaryGradientEnd],
@@ -219,9 +220,9 @@ class _SalonTeamPageState extends State<SalonTeamPage> {
                     Icon(
                       isEditing ? Icons.edit_rounded : Icons.person_add_rounded,
                       color: Colors.white,
-                      size: 24,
+                      size: 22,
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         isEditing
@@ -229,7 +230,7 @@ class _SalonTeamPageState extends State<SalonTeamPage> {
                             : _tr('Ավելացնել նոր մասնագետ', 'Add New Specialist', 'Добавить специалиста'),
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 18,
+                          fontSize: 17,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -241,8 +242,9 @@ class _SalonTeamPageState extends State<SalonTeamPage> {
                   ],
                 ),
               ),
-              content: SizedBox(
-                width: 480,
+              content: Container(
+                constraints: const BoxConstraints(maxWidth: 480),
+                width: double.maxFinite,
                 child: SingleChildScrollView(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -295,6 +297,7 @@ class _SalonTeamPageState extends State<SalonTeamPage> {
                         const SizedBox(height: 6),
                         DropdownButtonFormField<String>(
                           initialValue: selectedBranchId,
+                          isExpanded: true,
                           decoration: InputDecoration(
                             prefixIcon: const Icon(Icons.storefront_rounded, size: 20, color: Color(0xFF64748B)),
                             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -307,14 +310,14 @@ class _SalonTeamPageState extends State<SalonTeamPage> {
                           items: [
                             DropdownMenuItem<String>(
                               value: null,
-                              child: Text(_tr('Բոլոր մասնաճյուղերը', 'All Branches', 'Все филиалы')),
+                              child: Text(_tr('Բոլոր մասնաճյուղերը', 'All Branches', 'Все филиалы'), overflow: TextOverflow.ellipsis),
                             ),
                             ..._branches.map((b) {
                               final id = (b['id'] ?? b['Id']).toString();
                               final name = (b['name'] ?? b['Name'] ?? 'Branch').toString();
                               return DropdownMenuItem<String>(
                                 value: id,
-                                child: Text(name),
+                                child: Text(name, overflow: TextOverflow.ellipsis),
                               );
                             }),
                           ],
@@ -328,27 +331,51 @@ class _SalonTeamPageState extends State<SalonTeamPage> {
                       ],
 
                       // Experience years & Avatar URL row
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _buildTextField(
-                              controller: expCtrl,
-                              label: _tr('Փորձ (տարի)', 'Experience (yrs)', 'Опыт (лет)'),
-                              icon: Icons.history_edu_rounded,
-                              hint: '3',
-                              keyboardType: TextInputType.number,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: _buildTextField(
-                              controller: avatarCtrl,
-                              label: _tr('Ավատարի հղում', 'Avatar URL', 'Ссылка на фото'),
-                              icon: Icons.link_rounded,
-                              hint: 'https://...',
-                            ),
-                          ),
-                        ],
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          if (constraints.maxWidth < 300) {
+                            return Column(
+                              children: [
+                                _buildTextField(
+                                  controller: expCtrl,
+                                  label: _tr('Փորձ (տարի)', 'Experience (yrs)', 'Опыт (лет)'),
+                                  icon: Icons.history_edu_rounded,
+                                  hint: '3',
+                                  keyboardType: TextInputType.number,
+                                ),
+                                const SizedBox(height: 14),
+                                _buildTextField(
+                                  controller: avatarCtrl,
+                                  label: _tr('Ավատարի հղում', 'Avatar URL', 'Ссылка на фото'),
+                                  icon: Icons.link_rounded,
+                                  hint: 'https://...',
+                                ),
+                              ],
+                            );
+                          }
+                          return Row(
+                            children: [
+                              Expanded(
+                                child: _buildTextField(
+                                  controller: expCtrl,
+                                  label: _tr('Փորձ (տարի)', 'Experience (yrs)', 'Опыт (лет)'),
+                                  icon: Icons.history_edu_rounded,
+                                  hint: '3',
+                                  keyboardType: TextInputType.number,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: _buildTextField(
+                                  controller: avatarCtrl,
+                                  label: _tr('Ավատարի հղում', 'Avatar URL', 'Ссылка на фото'),
+                                  icon: Icons.link_rounded,
+                                  hint: 'https://...',
+                                ),
+                              ),
+                            ],
+                          );
+                        },
                       ),
                       const SizedBox(height: 14),
 
@@ -364,105 +391,112 @@ class _SalonTeamPageState extends State<SalonTeamPage> {
 
                       // Submit buttons
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
                         children: [
-                          TextButton(
-                            onPressed: isSubmitting ? null : () => Navigator.pop(ctx),
-                            child: Text(
-                              _tr('Չեղարկել', 'Cancel', 'Отмена'),
-                              style: const TextStyle(color: Color(0xFF64748B), fontWeight: FontWeight.w600),
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: isSubmitting ? null : () => Navigator.pop(ctx),
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                              ),
+                              child: Text(
+                                _tr('Չեղարկել', 'Cancel', 'Отмена'),
+                                style: const TextStyle(color: Color(0xFF64748B), fontWeight: FontWeight.w600),
+                              ),
                             ),
                           ),
                           const SizedBox(width: 12),
-                          ElevatedButton.icon(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: _kPrimary,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-                              minimumSize: const Size(0, 44),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                              elevation: 0,
-                            ),
-                            onPressed: isSubmitting
-                                ? null
-                                : () async {
-                                    final name = nameCtrl.text.trim();
-                                    final jobTitle = jobTitleCtrl.text.trim();
-                                    final phone = phoneCtrl.text.trim();
+                          Expanded(
+                            child: ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: _kPrimary,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                                minimumSize: const Size(0, 44),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                                elevation: 0,
+                              ),
+                              onPressed: isSubmitting
+                                  ? null
+                                  : () async {
+                                      final name = nameCtrl.text.trim();
+                                      final jobTitle = jobTitleCtrl.text.trim();
+                                      final phone = phoneCtrl.text.trim();
 
-                                    if (name.isEmpty || jobTitle.isEmpty || phone.isEmpty) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(
-                                          content: Text(_tr('Խնդրում ենք լրացնել բոլոր պարտադիր դաշտերը (*)', 'Please fill in all required fields (*)', 'Заполните все обязательные поля (*)')),
-                                          backgroundColor: Colors.redAccent,
-                                        ),
-                                      );
-                                      return;
-                                    }
-
-                                    setModalState(() => isSubmitting = true);
-
-                                    final payload = <String, dynamic>{
-                                      'name': name,
-                                      'jobTitle': jobTitle,
-                                      'category': jobTitle,
-                                      'phone': phone,
-                                      'email': emailCtrl.text.trim(),
-                                      'salonId': _mySalonId,
-                                      'avatarUrl': avatarCtrl.text.trim(),
-                                      'bio': bioCtrl.text.trim(),
-                                      'experienceYears': int.tryParse(expCtrl.text.trim()) ?? 0,
-                                    };
-
-                                    try {
-                                      if (isEditing) {
-                                        final specId = specialist['id'] ?? specialist['Id'];
-                                        await sl<DioClient>().put('/specialists/$specId', data: payload);
-                                      } else {
-                                        await sl<DioClient>().post('/specialists', data: payload);
-                                      }
-
-                                      if (ctx.mounted) Navigator.pop(ctx);
-                                      await _fetchSpecialistsFromBackend();
-
-                                      if (mounted) {
+                                      if (name.isEmpty || jobTitle.isEmpty || phone.isEmpty) {
                                         ScaffoldMessenger.of(context).showSnackBar(
                                           SnackBar(
-                                            content: Text(
-                                              isEditing
-                                                  ? _tr('Մասնագետը հաջողությամբ թարմացվեց:', 'Specialist updated successfully.', 'Специалист обновлен.')
-                                                  : _tr('Մասնագետը հաջողությամբ ավելացվեց:', 'Specialist added successfully.', 'Специалист добавлен.'),
-                                            ),
-                                            backgroundColor: const Color(0xFF10B981),
-                                          ),
-                                        );
-                                      }
-                                    } catch (e) {
-                                      debugPrint('Error saving specialist: $e');
-                                      if (mounted) {
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          SnackBar(
-                                            content: Text(_tr('Սխալ տեղի ունեցավ: Փորձեք նորից:', 'An error occurred. Please try again.', 'Произошла ошибка.')),
+                                            content: Text(_tr('Խնդրում ենք լրացնել բոլոր պարտադիր դաշտերը (*)', 'Please fill in all required fields (*)', 'Заполните все обязательные поля (*)')),
                                             backgroundColor: Colors.redAccent,
                                           ),
                                         );
+                                        return;
                                       }
-                                    } finally {
-                                      setModalState(() => isSubmitting = false);
-                                    }
-                                  },
-                            icon: isSubmitting
-                                ? const SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                                  )
-                                : const Icon(Icons.check_rounded, size: 20),
-                            label: Text(
-                              isEditing
-                                  ? _tr('Պահպանել', 'Save Changes', 'Сохранить')
-                                  : _tr('Ավելացնել', 'Add Specialist', 'Добавить'),
-                              style: const TextStyle(fontWeight: FontWeight.bold),
+
+                                      setModalState(() => isSubmitting = true);
+
+                                      final payload = <String, dynamic>{
+                                        'name': name,
+                                        'jobTitle': jobTitle,
+                                        'category': jobTitle,
+                                        'phone': phone,
+                                        'email': emailCtrl.text.trim(),
+                                        'salonId': _mySalonId,
+                                        'avatarUrl': avatarCtrl.text.trim(),
+                                        'bio': bioCtrl.text.trim(),
+                                        'experienceYears': int.tryParse(expCtrl.text.trim()) ?? 0,
+                                      };
+
+                                      try {
+                                        if (isEditing) {
+                                          final specId = specialist['id'] ?? specialist['Id'];
+                                          await sl<DioClient>().put('/specialists/$specId', data: payload);
+                                        } else {
+                                          await sl<DioClient>().post('/specialists', data: payload);
+                                        }
+
+                                        if (ctx.mounted) Navigator.pop(ctx);
+                                        await _fetchSpecialistsFromBackend();
+
+                                        if (mounted) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                isEditing
+                                                    ? _tr('Մասնագետը հաջողությամբ թարմացվեց:', 'Specialist updated successfully.', 'Специалист обновлен.')
+                                                    : _tr('Մասնագետը հաջողությամբ ավելացվեց:', 'Specialist added successfully.', 'Специалист добавлен.'),
+                                              ),
+                                              backgroundColor: const Color(0xFF10B981),
+                                            ),
+                                          );
+                                        }
+                                      } catch (e) {
+                                        debugPrint('Error saving specialist: $e');
+                                        if (mounted) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(
+                                              content: Text(_tr('Սխալ տեղի ունեցավ: Փորձեք նորից:', 'An error occurred. Please try again.', 'Произошла ошибка.')),
+                                              backgroundColor: Colors.redAccent,
+                                            ),
+                                          );
+                                        }
+                                      } finally {
+                                        setModalState(() => isSubmitting = false);
+                                      }
+                                    },
+                              icon: isSubmitting
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                    )
+                                  : const Icon(Icons.check_rounded, size: 20),
+                              label: Text(
+                                isEditing
+                                    ? _tr('Պահպանել', 'Save Changes', 'Сохранить')
+                                    : _tr('Ավելացնել', 'Add Specialist', 'Добавить'),
+                                style: const TextStyle(fontWeight: FontWeight.bold),
+                              ),
                             ),
                           ),
                         ],
@@ -608,44 +642,15 @@ class _SalonTeamPageState extends State<SalonTeamPage> {
               color: Colors.white,
               border: Border(bottom: BorderSide(color: Color(0xFFF1F5F9), width: 1)),
             ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF3F0FF),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: const Icon(Icons.people_alt_rounded, color: _kPrimary, size: 24),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _tr('Աշխատակազմ', 'Team & Specialists', 'Команда и Специалисты'),
-                        style: const TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
-                          letterSpacing: -0.5,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        _tr('Կառավարեք Ձեր սրահի մասնագետներին և աշխատակազմը', 'Manage your salon team and specialists', 'Управляйте командой и специалистами салона'),
-                        style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
-                      ),
-                    ],
-                  ),
-                ),
-                ElevatedButton.icon(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final isMobileHeader = constraints.maxWidth < 600;
+                final addButton = ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _kPrimary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                    minimumSize: const Size(0, 48),
+                    minimumSize: Size(isMobileHeader ? double.infinity : 0, 48),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     elevation: 0,
                   ),
@@ -655,97 +660,188 @@ class _SalonTeamPageState extends State<SalonTeamPage> {
                     _tr('Ավելացնել մասնագետ', 'Add Specialist', 'Добавить специалиста'),
                     style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
                   ),
-                ),
-              ],
+                );
+
+                if (isMobileHeader) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF3F0FF),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: const Icon(Icons.people_alt_rounded, color: _kPrimary, size: 24),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _tr('Աշխատակազմ', 'Team & Specialists', 'Команда и Специалисты'),
+                                  style: const TextStyle(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.textPrimary,
+                                    letterSpacing: -0.5,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  _tr('Կառավարեք Ձեր սրահի մասնագետներին', 'Manage your salon team', 'Управляйте командой салона'),
+                                  style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      addButton,
+                    ],
+                  );
+                }
+
+                return Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF3F0FF),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: const Icon(Icons.people_alt_rounded, color: _kPrimary, size: 24),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _tr('Աշխատակազմ', 'Team & Specialists', 'Команда и Специалисты'),
+                            style: const TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.textPrimary,
+                              letterSpacing: -0.5,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            _tr('Կառավարեք Ձեր սրահի մասնագետներին և աշխատակազմը', 'Manage your salon team and specialists', 'Управляйте командой и специалистами салона'),
+                            style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    addButton,
+                  ],
+                );
+              },
             ),
           ),
 
           // ── Search & Backend Filters Bar ──
           Padding(
             padding: const EdgeInsets.fromLTRB(28, 20, 28, 12),
-            child: Row(
-              children: [
-                // Search bar with live backend query execution
-                Expanded(
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.02),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final isNarrow = constraints.maxWidth < 750;
+
+                final searchWidget = Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.02),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: TextField(
+                    controller: _searchController,
+                    onChanged: _onSearchChanged,
+                    decoration: InputDecoration(
+                      hintText: _tr('Որոնել ըստ անվան, պաշտոնի կամ հեռախոսի...', 'Search by name, role or phone...', 'Поиск по имени, должности...'),
+                      hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
+                      prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF64748B), size: 22),
+                      suffixIcon: _searchController.text.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.clear_rounded, size: 18),
+                              onPressed: () {
+                                _searchController.clear();
+                                _onSearchChanged('');
+                              },
+                            )
+                          : null,
+                      border: InputBorder.none,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    ),
+                  ),
+                );
+
+                final branchDropdown = _branches.isNotEmpty
+                    ? Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
                         ),
-                      ],
-                    ),
-                    child: TextField(
-                      controller: _searchController,
-                      onChanged: _onSearchChanged,
-                      decoration: InputDecoration(
-                        hintText: _tr('Որոնել ըստ անվան, պաշտոնի կամ հեռախոսի (բեքենդ որոնում)...', 'Search by name, role or phone (backend)...', 'Поиск по имени, должности (бэкенд)...'),
-                        hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
-                        prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF64748B), size: 22),
-                        suffixIcon: _searchController.text.isNotEmpty
-                            ? IconButton(
-                                icon: const Icon(Icons.clear_rounded, size: 18),
-                                onPressed: () {
-                                  _searchController.clear();
-                                  _onSearchChanged('');
-                                },
-                              )
-                            : null,
-                        border: InputBorder.none,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 14),
-
-                // Branch Filter Dropdown
-                if (_branches.isNotEmpty)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
-                    ),
-                    child: DropdownButtonHideUnderline(
-                      child: DropdownButton<String?>(
-                        value: _selectedBranchId,
-                        icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF64748B)),
-                        hint: Text(_tr('Բոլոր մասնաճյուղերը', 'All Branches', 'Все филиалы'), style: const TextStyle(fontSize: 13, color: Color(0xFF475569))),
-                        items: [
-                          DropdownMenuItem<String?>(
-                            value: null,
-                            child: Text(_tr('Բոլոր մասնաճյուղերը', 'All Branches', 'Все филиалы'), style: const TextStyle(fontSize: 13)),
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<String?>(
+                            value: _selectedBranchId,
+                            isExpanded: isNarrow,
+                            icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF64748B)),
+                            hint: Text(
+                              _tr('Բոլոր մասնաճյուղերը', 'All Branches', 'Все филиалы'),
+                              style: const TextStyle(fontSize: 13, color: Color(0xFF475569)),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            items: [
+                              DropdownMenuItem<String?>(
+                                value: null,
+                                child: Text(
+                                  _tr('Բոլոր մասնաճյուղերը', 'All Branches', 'Все филиалы'),
+                                  style: const TextStyle(fontSize: 13),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              ..._branches.map((b) {
+                                final id = (b['id'] ?? b['Id']).toString();
+                                final name = (b['name'] ?? b['Name'] ?? 'Branch').toString();
+                                return DropdownMenuItem<String?>(
+                                  value: id,
+                                  child: Text(
+                                    name,
+                                    style: const TextStyle(fontSize: 13),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                );
+                              }),
+                            ],
+                            onChanged: (val) {
+                              setState(() {
+                                _selectedBranchId = val;
+                              });
+                              _fetchSpecialistsFromBackend();
+                            },
                           ),
-                          ..._branches.map((b) {
-                            final id = (b['id'] ?? b['Id']).toString();
-                            final name = (b['name'] ?? b['Name'] ?? 'Branch').toString();
-                            return DropdownMenuItem<String?>(
-                              value: id,
-                              child: Text(name, style: const TextStyle(fontSize: 13)),
-                            );
-                          }),
-                        ],
-                        onChanged: (val) {
-                          setState(() {
-                            _selectedBranchId = val;
-                          });
-                          _fetchSpecialistsFromBackend();
-                        },
-                      ),
-                    ),
-                  ),
+                        ),
+                      )
+                    : null;
 
-                if (_branches.isNotEmpty) const SizedBox(width: 14),
-
-                // Status Filter Dropdown (Active/Blocked)
-                Container(
+                final statusDropdown = Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   decoration: BoxDecoration(
                     color: Colors.white,
@@ -755,19 +851,35 @@ class _SalonTeamPageState extends State<SalonTeamPage> {
                   child: DropdownButtonHideUnderline(
                     child: DropdownButton<String>(
                       value: _selectedStatusFilter,
+                      isExpanded: isNarrow,
                       icon: const Icon(Icons.filter_list_rounded, color: Color(0xFF64748B)),
                       items: [
                         DropdownMenuItem(
                           value: 'all',
-                          child: Text(_tr('Բոլոր կարգավիճակները', 'All Statuses', 'Все статусы'), style: const TextStyle(fontSize: 13)),
+                          child: Text(
+                            _tr('Բոլոր կարգավիճակները', 'All Statuses', 'Все статусы'),
+                            style: const TextStyle(fontSize: 13),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                         DropdownMenuItem(
                           value: 'active',
-                          child: Text(_tr('Միայն ակտիվ', 'Active Only', 'Только активные'), style: const TextStyle(fontSize: 13, color: Color(0xFF10B981))),
+                          child: Text(
+                            _tr('Միայն ակտիվ', 'Active Only', 'Только активные'),
+                            style: const TextStyle(fontSize: 13, color: Color(0xFF10B981)),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                         DropdownMenuItem(
                           value: 'blocked',
-                          child: Text(_tr('Միայն ապաակտիվ', 'Blocked Only', 'Заблокированные'), style: const TextStyle(fontSize: 13, color: Color(0xFFEF4444))),
+                          child: Text(
+                            _tr('Միայն ապաակտիվ', 'Blocked Only', 'Заблокированные'),
+                            style: const TextStyle(fontSize: 13, color: Color(0xFFEF4444)),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       ],
                       onChanged: (val) {
@@ -780,17 +892,49 @@ class _SalonTeamPageState extends State<SalonTeamPage> {
                       },
                     ),
                   ),
-                ),
+                );
 
-                const SizedBox(width: 14),
-
-                // Refresh Button
-                IconButton(
+                final refreshBtn = IconButton(
                   tooltip: _tr('Թարմացնել', 'Refresh', 'Обновить'),
                   icon: const Icon(Icons.refresh_rounded, color: Color(0xFF64748B)),
                   onPressed: () => _fetchSpecialistsFromBackend(),
-                ),
-              ],
+                );
+
+                if (isNarrow) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      searchWidget,
+                      const SizedBox(height: 10),
+                      if (branchDropdown != null) ...[
+                        branchDropdown,
+                        const SizedBox(height: 10),
+                      ],
+                      Row(
+                        children: [
+                          Expanded(child: statusDropdown),
+                          const SizedBox(width: 6),
+                          refreshBtn,
+                        ],
+                      ),
+                    ],
+                  );
+                }
+
+                return Row(
+                  children: [
+                    Expanded(child: searchWidget),
+                    const SizedBox(width: 14),
+                    if (branchDropdown != null) ...[
+                      branchDropdown,
+                      const SizedBox(width: 14),
+                    ],
+                    statusDropdown,
+                    const SizedBox(width: 14),
+                    refreshBtn,
+                  ],
+                );
+              },
             ),
           ),
 
