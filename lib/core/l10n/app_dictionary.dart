@@ -430,72 +430,82 @@ class AppDictionary {
       'en': 'WORKING HOURS & SALONS',
       'ru': 'ЧАСЫ РАБОТЫ И САЛОНЫ',
     },
-    'Ոտնահարդարում': {
-      'hy': 'Ոտնահարդարում',
-      'en': 'Pedicure',
-      'ru': 'Педикюр',
+    'Confirmed': {
+      'hy': 'Ակտիվ / Առաջիկա',
+      'en': 'Confirmed',
+      'ru': 'Подтверждено',
     },
-    'Մատնահարդարում': {
-      'hy': 'Մատնահարդարում',
-      'en': 'Manicure',
-      'ru': 'Маникюр',
+    'Completed': {
+      'hy': 'Ավարտված',
+      'en': 'Completed',
+      'ru': 'Завершено',
     },
-    'Եղունգների ամրացում': {
-      'hy': 'Եղունգների ամրացում',
-      'en': 'Nail Strengthening',
-      'ru': 'Укрепление ногтей',
-    },
-    'Վարսահարդարում': {
-      'hy': 'Վարսահարդարում',
-      'en': 'Hair Styling',
-      'ru': 'Стрижка и укладка',
-    },
-    'Դիմահարդարում': {
-      'hy': 'Դիմահարդարում',
-      'en': 'Makeup',
-      'ru': 'Макияж',
-    },
-    'Մազերի կտրվածք': {
-      'hy': 'Մազերի կտրվածք',
-      'en': 'Haircut',
-      'ru': 'Стрижка',
-    },
-    'Մազերի ներկում': {
-      'hy': 'Մազերի ներկում',
-      'en': 'Hair Coloring',
-      'ru': 'Окрашивание волос',
-    },
-    'Մազերի խնամք': {
-      'hy': 'Մազերի խնամք',
-      'en': 'Hair Care',
-      'ru': 'Уход за волосами',
-    },
-    'Դեմքի մաքրում': {
-      'hy': 'Դեմքի մաքրում',
-      'en': 'Facial Cleaning',
-      'ru': 'Чистка лица',
-    },
-    'Մասաժ': {
-      'hy': 'Մասաժ',
-      'en': 'Massage',
-      'ru': 'Массаж',
-    },
-    'Էպիլյացիա': {
-      'hy': 'Էպիլյացիա',
-      'en': 'Depilation',
-      'ru': 'Эпиляция',
-    },
-    'Հոնքերի ձևավորում': {
-      'hy': 'Հոնքերի ձևավորում',
-      'en': 'Eyebrow Shaping',
-      'ru': 'Оформление бровей',
-    },
-    'Թարթիչների լամինացում': {
-      'hy': 'Թարթիչների լամինացում',
-      'en': 'Lash Lamination',
-      'ru': 'Ламинирование ресниц',
+    'Cancelled': {
+      'hy': 'Չեղարկված',
+      'en': 'Cancelled',
+      'ru': 'Отменено',
     },
   };
+
+  static String getLocalizedText(
+    Map<String, dynamic>? data, {
+    required String baseKey,
+    required String langCode,
+    String fallback = '',
+  }) {
+    if (data == null || data.isEmpty) return fallback;
+
+    final keyHy = '${baseKey}Hy';
+    final keyEn = '${baseKey}En';
+    final keyRu = '${baseKey}Ru';
+    final capBaseKey = baseKey.isNotEmpty
+        ? '${baseKey[0].toUpperCase()}${baseKey.substring(1)}'
+        : baseKey;
+
+    final capKeyHy = '${capBaseKey}Hy';
+    final capKeyEn = '${capBaseKey}En';
+    final capKeyRu = '${capBaseKey}Ru';
+
+    String? getValue(String k) {
+      final val = data[k];
+      if (val != null && val.toString().trim().isNotEmpty) {
+        return val.toString().trim();
+      }
+      return null;
+    }
+
+    if (langCode == 'ru') {
+      return getValue(keyRu) ??
+          getValue(capKeyRu) ??
+          getValue(keyEn) ??
+          getValue(capKeyEn) ??
+          getValue(keyHy) ??
+          getValue(capKeyHy) ??
+          getValue(baseKey) ??
+          getValue(capBaseKey) ??
+          fallback;
+    } else if (langCode == 'en') {
+      return getValue(keyEn) ??
+          getValue(capKeyEn) ??
+          getValue(keyHy) ??
+          getValue(capKeyHy) ??
+          getValue(keyRu) ??
+          getValue(capKeyRu) ??
+          getValue(baseKey) ??
+          getValue(capBaseKey) ??
+          fallback;
+    } else {
+      return getValue(keyHy) ??
+          getValue(capKeyHy) ??
+          getValue(baseKey) ??
+          getValue(capBaseKey) ??
+          getValue(keyEn) ??
+          getValue(capKeyEn) ??
+          getValue(keyRu) ??
+          getValue(capKeyRu) ??
+          fallback;
+    }
+  }
 
   static String translate(String key, String langCode) {
     if (key.trim().isEmpty) return key;
@@ -510,6 +520,17 @@ class AppDictionary {
 
       if (k == trimmedKey || hy == trimmedKey || en == trimmedKey || ru == trimmedKey) {
         return map[langCode] ?? map['hy'] ?? key;
+      }
+    }
+
+    // Dynamic branch pattern translation (e.g. "Salon Name - Մասնաճյուղ 1")
+    if (key.contains(' - Մասնաճյուղ ') || key.contains(' - Branch ') || key.contains(' - Филиал ')) {
+      final parts = key.split(RegExp(r'\s+-\s+(?:Մասնաճյուղ|Branch|Филиал)\s+'));
+      if (parts.length == 2) {
+        final salonPart = translate(parts[0], langCode);
+        final numPart = parts[1];
+        final branchWord = langCode == 'ru' ? 'Филиал' : (langCode == 'en' ? 'Branch' : 'Մասնաճյուղ');
+        return '$salonPart - $branchWord $numPart';
       }
     }
 

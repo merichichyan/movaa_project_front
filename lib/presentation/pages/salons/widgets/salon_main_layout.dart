@@ -60,28 +60,6 @@ class _SalonMainLayoutState extends State<SalonMainLayout> {
     }
   }
 
-  String _getSectionTitle(int index) {
-    switch (index) {
-      case 0:
-        return 'Overview';
-      case 1:
-        return 'Bookings';
-      case 2:
-        return 'Team';
-      case 3:
-        return 'Branches';
-      case 4:
-        return 'Services';
-      case 5:
-        return 'Resources';
-      case 6:
-        return 'Offers';
-      case 7:
-        return 'Settings';
-      default:
-        return 'Overview';
-    }
-  }
 
   Widget _buildSectionContent() {
     switch (_selectedIndex) {
@@ -224,15 +202,6 @@ class _SalonMainLayoutState extends State<SalonMainLayout> {
                 _scaffoldKey.currentState?.openDrawer();
               },
             ),
-            title: Text(
-              _getSectionTitle(_selectedIndex),
-              style: const TextStyle(
-                color: AppColors.textPrimary,
-                fontWeight: FontWeight.bold,
-                fontSize: 18,
-              ),
-            ),
-            centerTitle: false,
           ),
           drawer: Drawer(
             width: 260,

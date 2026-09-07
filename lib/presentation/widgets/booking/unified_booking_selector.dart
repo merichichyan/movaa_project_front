@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/l10n/app_dictionary.dart';
 import '../../../core/l10n/language_controller.dart';
 import '../../../features/home/data/models/booking_model.dart';
 import 'booking_logic_helper.dart';
@@ -186,12 +187,13 @@ class _UnifiedBookingSelectorWidgetState
       return;
     }
 
-    final rawTitle = _selectedService!['name'] ??
-        _selectedService!['titleHy'] ??
-        _selectedService!['titleEn'] ??
-        _selectedService!['title'] ??
-        'Ծառայություն';
-    final serviceName = rawTitle.toString();
+    final langCode = LanguageController.instance.currentLanguageCode;
+    final serviceName = AppDictionary.getLocalizedText(
+      _selectedService,
+      baseKey: 'title',
+      langCode: langCode,
+      fallback: (_selectedService!['name'] ?? _selectedService!['serviceName'] ?? _selectedService!['title'] ?? 'Ծառայություն').toString(),
+    );
 
     final price = BookingLogicHelper.parsePrice(
       _selectedService!['price'] ?? _selectedService!['Price'] ?? _selectedService!['priceValue'] ?? _selectedService!['cost'],
@@ -302,12 +304,13 @@ class _UnifiedBookingSelectorWidgetState
           spacing: 8,
           runSpacing: 8,
           children: widget.services.map((srv) {
-            final name = (srv['name'] ??
-                    srv['titleHy'] ??
-                    srv['titleEn'] ??
-                    srv['title'] ??
-                    'Service')
-                .toString();
+            final langCode = LanguageController.instance.currentLanguageCode;
+            final name = AppDictionary.getLocalizedText(
+              srv,
+              baseKey: 'title',
+              langCode: langCode,
+              fallback: (srv['name'] ?? srv['serviceName'] ?? srv['title'] ?? 'Service').toString(),
+            );
             final pr = BookingLogicHelper.parsePrice(
                 srv['price'] ?? srv['Price'] ?? srv['priceValue'] ?? srv['cost']);
             final dur = BookingLogicHelper.parseDurationMinutes(

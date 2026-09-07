@@ -26,6 +26,7 @@ import '../network/dio_client.dart';
 
 import '../l10n/language_controller.dart';
 import '../services/favorites_service.dart';
+import '../services/salon_context_service.dart';
 
 final GetIt sl = GetIt.instance;
 
@@ -40,6 +41,10 @@ Future<void> initDependencies() async {
   final favoritesService = FavoritesService.instance;
   await favoritesService.init();
   sl.registerSingleton<FavoritesService>(favoritesService);
+
+  // Salon Context Service
+  final salonContextService = SalonContextService(dioClient: sl());
+  sl.registerSingleton<SalonContextService>(salonContextService);
 
   // 2. ApiService
 

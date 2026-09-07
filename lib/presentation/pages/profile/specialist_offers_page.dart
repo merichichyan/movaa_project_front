@@ -766,7 +766,7 @@ class _SpecialistOffersPageState extends State<SpecialistOffersPage> with Single
                       const SizedBox(height: 8),
                       Wrap(spacing: 8, runSpacing: 4, children: [
                         if (salonName != null && salonName.toString().isNotEmpty)
-                          _buildInfoChip(Icons.storefront_rounded, salonName.toString(), const Color(0xFF7557FF)),
+                          _buildInfoChip(Icons.storefront_rounded, AppDictionary.translate(salonName.toString(), _currentLang), const Color(0xFF7557FF)),
                         if (validUntil != null && validUntil.toString().trim().isNotEmpty)
                           _buildInfoChip(Icons.event_rounded, '${_tr('մինչ', 'until', 'до')} $validUntil', const Color(0xFF10B981)),
                       ]),

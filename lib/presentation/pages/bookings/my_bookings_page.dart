@@ -249,10 +249,9 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
 
             final cName = custom?['userName']?.trim() ?? '';
             final cPhone = custom?['userPhone']?.trim() ?? '';
-            final sName = (b.salonName ?? _mySalonName ?? '').trim().toLowerCase();
 
             String finalName = b.userName.trim();
-            if (cName.isNotEmpty && (sName.isEmpty || cName.toLowerCase() != sName)) {
+            if (finalName.isEmpty && cName.isNotEmpty) {
               finalName = cName;
             }
 
@@ -261,7 +260,7 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
               finalPhone = cPhone;
             }
 
-            if (finalName.isEmpty || (sName.isNotEmpty && finalName.toLowerCase() == sName)) {
+            if (finalName.isEmpty) {
               finalName = _tr('Հաճախորդ', 'Client', 'Клиент');
             }
 
@@ -283,6 +282,7 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
               salonId: b.salonId,
               salonName: b.salonName,
               status: b.status,
+              rawJson: b.rawJson,
             );
           }).toList();
           _isLoading = false;
@@ -1291,7 +1291,7 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
         salonStr.trim().isNotEmpty &&
         salonStr.trim().toLowerCase() != 'null';
     final displaySalonName = hasSalon
-        ? salonStr.trim()
+        ? AppDictionary.translate(salonStr.trim(), LanguageController.instance.currentLanguageCode)
         : _tr('Անկախ մասնագետ / Տանը', 'Independent / At Home',
             'Частный / На дому');
 
@@ -1299,8 +1299,7 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
         b.serviceName, LanguageController.instance.currentLanguageCode);
 
     String clientName = b.userName.trim();
-    final sName = (b.salonName ?? _mySalonName ?? '').trim().toLowerCase();
-    if (clientName.isEmpty || (sName.isNotEmpty && clientName.toLowerCase() == sName)) {
+    if (clientName.isEmpty) {
       clientName = _tr('Հաճախորդ', 'Client', 'Клиент');
     }
 
@@ -1320,11 +1319,9 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
         ? specStr
         : _tr('Մասնագետ', 'Specialist', 'Специалист');
 
-    final avatarLetter = clientName.isNotEmpty &&
-            clientName != 'Client' &&
-            clientName != 'Հաճախորդ'
+    final avatarLetter = clientName.isNotEmpty
         ? clientName.substring(0, 1).toUpperCase()
-        : (specStr.isNotEmpty ? specStr.substring(0, 1).toUpperCase() : 'B');
+        : 'C';
 
     return Container(
       decoration: BoxDecoration(
@@ -1687,26 +1684,30 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
     }
 
     final List<Map<String, dynamic>> result = [];
+    final langCode = LanguageController.instance.currentLanguageCode;
 
     if (rawServices is List && rawServices.isNotEmpty) {
       for (final item in rawServices) {
         if (item is Map) {
-          final sName = (item['name'] ??
-                  item['titleHy'] ??
-                  item['titleEn'] ??
-                  item['title'] ??
-                  item['Name'] ??
-                  item['serviceName'] ??
-                  '')
-              .toString();
-          final rawPrice = item['price'] ?? item['Price'] ?? item['priceValue'] ?? item['cost'];
+          final mapItem = Map<String, dynamic>.from(item);
+          final sName = AppDictionary.getLocalizedText(
+            mapItem,
+            baseKey: 'title',
+            langCode: langCode,
+            fallback: (mapItem['name'] ?? mapItem['serviceName'] ?? mapItem['title'] ?? '').toString(),
+          );
+
+          final rawPrice = mapItem['price'] ?? mapItem['Price'] ?? mapItem['priceValue'] ?? mapItem['cost'];
           final sPrice = BookingLogicHelper.parsePrice(rawPrice).toInt();
-          final rawDur = item['durationMinutes'] ?? item['DurationMinutes'] ?? item['duration'] ?? item['Duration'] ?? item['durationMin'];
+          final rawDur = mapItem['durationMinutes'] ?? mapItem['DurationMinutes'] ?? mapItem['duration'] ?? mapItem['Duration'] ?? mapItem['durationMin'];
           final sDur = BookingLogicHelper.parseDurationMinutes(rawDur);
 
           if (sName.isNotEmpty) {
             result.add({
               'name': sName,
+              'titleHy': mapItem['titleHy'] ?? mapItem['nameHy'] ?? sName,
+              'titleEn': mapItem['titleEn'] ?? mapItem['nameEn'] ?? sName,
+              'titleRu': mapItem['titleRu'] ?? mapItem['nameRu'] ?? sName,
               'price': sPrice,
               'duration': sDur,
             });
@@ -1722,7 +1723,14 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
   Future<void> _showAddEditBookingModal({BookingModel? booking}) async {
     final isEditing = booking != null;
 
-    final clientNameCtrl = TextEditingController(text: booking?.userName ?? '');
+    String initialClientName = booking?.userName ?? '';
+    if (initialClientName == 'Հաճախորդ' ||
+        initialClientName == 'Client' ||
+        initialClientName == 'Клиент') {
+      initialClientName = '';
+    }
+
+    final clientNameCtrl = TextEditingController(text: initialClientName);
     final clientPhoneCtrl = TextEditingController(text: booking?.userPhone ?? '');
 
     String? selectedSpecId = booking?.specialistId;
@@ -2131,6 +2139,7 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
                                             salonId: _mySalonId ?? booking.salonId,
                                             salonName: _mySalonName ?? booking.salonName,
                                             status: selectedStatus,
+                                            rawJson: booking.rawJson,
                                           );
                                          final info = {'userName': clientNameVal, 'userPhone': clientPhoneVal};
                                           if (updated.id.isNotEmpty) _customClientInfo[updated.id] = info;

@@ -232,32 +232,35 @@ class _SpecialistDashboardWidgetState extends State<SpecialistDashboardWidget> {
       );
     }
 
-    return RefreshIndicator(
-      onRefresh: _loadDashboardData,
-      color: AppColors.primary,
-      child: SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildHeaderBanner(),
-            const SizedBox(height: 20),
-            _buildPeriodSelector(),
-            const SizedBox(height: 20),
-            _buildKpiGrid(),
-            const SizedBox(height: 24),
-            _buildRevenueChartSection(),
-            const SizedBox(height: 24),
-            _buildOccupancyHeatmap(),
-            const SizedBox(height: 24),
-            _buildTopServicesSection(),
-            const SizedBox(height: 24),
-            _buildTopClientsSection(),
-            const SizedBox(height: 24),
-            _buildAdditionalInsightsSection(),
-            const SizedBox(height: 100),
-          ],
+    return Material(
+      type: MaterialType.transparency,
+      child: RefreshIndicator(
+        onRefresh: _loadDashboardData,
+        color: AppColors.primary,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildHeaderBanner(),
+              const SizedBox(height: 20),
+              _buildPeriodSelector(),
+              const SizedBox(height: 20),
+              _buildKpiGrid(),
+              const SizedBox(height: 24),
+              _buildRevenueChartSection(),
+              const SizedBox(height: 24),
+              _buildOccupancyHeatmap(),
+              const SizedBox(height: 24),
+              _buildTopServicesSection(),
+              const SizedBox(height: 24),
+              _buildTopClientsSection(),
+              const SizedBox(height: 24),
+              _buildAdditionalInsightsSection(),
+              const SizedBox(height: 100),
+            ],
+          ),
         ),
       ),
     );
@@ -330,50 +333,53 @@ class _SpecialistDashboardWidgetState extends State<SpecialistDashboardWidget> {
             valueListenable: LanguageController.instance,
             builder: (context, currentLocale, _) {
               final currentLang = LanguageModel.fromCode(currentLocale.languageCode);
-              return PopupMenuButton<String>(
-                onSelected: (code) {
-                  LanguageController.instance.changeLanguage(code);
-                },
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                offset: const Offset(0, 44),
-                itemBuilder: (context) => LanguageModel.supportedLanguages.map((lang) {
-                  final isSelected = lang.code == currentLang.code;
-                  return PopupMenuItem<String>(
-                    value: lang.code,
-                    child: Row(
-                      children: [
-                        Text(lang.flag, style: const TextStyle(fontSize: 18)),
-                        const SizedBox(width: 10),
-                        Text(
-                          lang.nativeName,
-                          style: TextStyle(
-                            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                            color: isSelected ? const Color(0xFF6E4AFF) : const Color(0xFF1F2937),
-                            fontSize: 13,
+              return Material(
+                type: MaterialType.transparency,
+                child: PopupMenuButton<String>(
+                  onSelected: (code) {
+                    LanguageController.instance.changeLanguage(code);
+                  },
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  offset: const Offset(0, 44),
+                  itemBuilder: (context) => LanguageModel.supportedLanguages.map((lang) {
+                    final isSelected = lang.code == currentLang.code;
+                    return PopupMenuItem<String>(
+                      value: lang.code,
+                      child: Row(
+                        children: [
+                          Text(lang.flag, style: const TextStyle(fontSize: 18)),
+                          const SizedBox(width: 10),
+                          Text(
+                            lang.nativeName,
+                            style: TextStyle(
+                              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                              color: isSelected ? const Color(0xFF6E4AFF) : const Color(0xFF1F2937),
+                              fontSize: 13,
+                            ),
                           ),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(currentLang.flag, style: const TextStyle(fontSize: 14)),
+                        const SizedBox(width: 4),
+                        Text(
+                          currentLang.code.toUpperCase(),
+                          style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
                         ),
+                        const SizedBox(width: 2),
+                        const Icon(Icons.keyboard_arrow_down_rounded, color: Colors.white, size: 16),
                       ],
                     ),
-                  );
-                }).toList(),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(currentLang.flag, style: const TextStyle(fontSize: 14)),
-                      const SizedBox(width: 4),
-                      Text(
-                        currentLang.code.toUpperCase(),
-                        style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
-                      ),
-                      const SizedBox(width: 2),
-                      const Icon(Icons.keyboard_arrow_down_rounded, color: Colors.white, size: 16),
-                    ],
                   ),
                 ),
               );
@@ -400,32 +406,35 @@ class _SpecialistDashboardWidgetState extends State<SpecialistDashboardWidget> {
           final isSelected = _selectedPeriod == p['key'];
           return Padding(
             padding: const EdgeInsets.only(right: 8.0),
-            child: InkWell(
-              onTap: () => setState(() => _selectedPeriod = p['key']!),
-              borderRadius: BorderRadius.circular(20),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                decoration: BoxDecoration(
-                  color: isSelected ? const Color(0xFF6E4AFF) : Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  border: isSelected ? null : Border.all(color: const Color(0xFFE5E7EB)),
-                  boxShadow: isSelected
-                      ? [
-                          BoxShadow(
-                            color: Color(0xFF6E4AFF).withValues(alpha: 0.25),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4),
-                          ),
-                        ]
-                      : null,
-                ),
-                child: Text(
-                  _tr(p['hy']!, p['en']!, p['ru']!),
-                  style: TextStyle(
-                    color: isSelected ? Colors.white : const Color(0xFF4B5563),
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                    fontSize: 13,
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                onTap: () => setState(() => _selectedPeriod = p['key']!),
+                borderRadius: BorderRadius.circular(20),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: isSelected ? const Color(0xFF6E4AFF) : Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    border: isSelected ? null : Border.all(color: const Color(0xFFE5E7EB)),
+                    boxShadow: isSelected
+                        ? [
+                            BoxShadow(
+                              color: Color(0xFF6E4AFF).withValues(alpha: 0.25),
+                              blurRadius: 10,
+                              offset: const Offset(0, 4),
+                            ),
+                          ]
+                        : null,
+                  ),
+                  child: Text(
+                    _tr(p['hy']!, p['en']!, p['ru']!),
+                    style: TextStyle(
+                      color: isSelected ? Colors.white : const Color(0xFF4B5563),
+                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                      fontSize: 13,
+                    ),
                   ),
                 ),
               ),

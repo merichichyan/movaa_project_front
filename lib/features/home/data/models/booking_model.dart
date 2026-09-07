@@ -16,6 +16,7 @@ class BookingModel {
   final String? salonId;
   final String? salonName;
   final String status;
+  final Map<String, dynamic> rawJson;
 
   const BookingModel({
     required this.id,
@@ -35,6 +36,7 @@ class BookingModel {
     this.salonId,
     this.salonName,
     this.status = 'Confirmed',
+    this.rawJson = const {},
   });
 
   factory BookingModel.fromJson(Map<String, dynamic> json) => BookingModel(
@@ -81,6 +83,7 @@ class BookingModel {
         salonId: json['salonId']?.toString() ?? json['SalonId']?.toString(),
         salonName: json['salonName']?.toString() ?? json['SalonName']?.toString(),
         status: json['status']?.toString() ?? json['Status']?.toString() ?? 'Confirmed',
+        rawJson: json,
       );
 
   static String _extractNonEmpty(List<dynamic> values) {

@@ -1,10 +1,9 @@
 import 'dart:async';
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/l10n/language_controller.dart';
 import '../../../../core/network/dio_client.dart';
-import '../../../../core/services/auth_token_service.dart';
+import '../../../../core/services/salon_context_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/app_confirm_dialog.dart';
 
@@ -21,6 +20,8 @@ class _SalonTeamPageState extends State<SalonTeamPage> {
   bool _isLoading = true;
   String? _mySalonId;
   String? _mySalonName;
+
+  final _contextService = sl<SalonContextService>();
 
   // Filter parameters sent directly to backend
   String _searchQuery = '';
@@ -46,52 +47,43 @@ class _SalonTeamPageState extends State<SalonTeamPage> {
   @override
   void initState() {
     super.initState();
+    _contextService.addListener(_onContextChanged);
     _loadInitialData();
   }
 
   @override
   void dispose() {
+    _contextService.removeListener(_onContextChanged);
     _searchController.dispose();
     _searchDebounce?.cancel();
     super.dispose();
   }
 
+  void _onContextChanged() {
+    if (mounted) {
+      setState(() {
+        _mySalonId = _contextService.salonId;
+        _mySalonName = _contextService.salonName;
+        _branches = _contextService.branches;
+        if (_searchQuery.isEmpty && _selectedBranchId == null && _selectedStatusFilter == 'all') {
+          _specialists = _contextService.specialists;
+        }
+      });
+    }
+  }
+
   Future<void> _loadInitialData() async {
     setState(() => _isLoading = true);
     try {
-      final userData = await AuthTokenService.getUserData();
-      if (userData != null) {
-        _mySalonId = (userData['salonId'] ?? userData['organizationId'] ?? userData['id'] ?? userData['Id'] ?? '').toString();
-        final name = userData['name'] ?? userData['fullName'] ?? userData['organizationName'] ?? userData['salonName'];
-        if (name != null && name.toString().isNotEmpty) {
-          _mySalonName = name.toString();
-        }
+      await _contextService.initContext();
+      _onContextChanged();
+      if (_searchQuery.isNotEmpty || _selectedBranchId != null || _selectedStatusFilter != 'all') {
+        await _fetchSpecialistsFromBackend();
       }
-
-      await Future.wait([
-        _fetchBranches(),
-        _fetchSpecialistsFromBackend(),
-      ]);
     } catch (e) {
       debugPrint('Error loading team initial data: $e');
     } finally {
       if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  Future<void> _fetchBranches() async {
-    if (_mySalonId == null || _mySalonId!.isEmpty) return;
-    try {
-      final response = await sl<DioClient>().get('/salons/$_mySalonId/branches');
-      if (response.statusCode == 200 && response.data is List) {
-        if (mounted) {
-          setState(() {
-            _branches = List<Map<String, dynamic>>.from(response.data);
-          });
-        }
-      }
-    } catch (e) {
-      debugPrint('Error fetching branches for team filter: $e');
     }
   }
 
@@ -163,101 +155,15 @@ class _SalonTeamPageState extends State<SalonTeamPage> {
   }
 
   bool _belongsToCurrentSalon(Map<String, dynamic> sp) {
-    final spName = (sp['name'] ?? sp['Name'] ?? '').toString().trim();
     final spRole = (sp['role'] ?? sp['Role'] ?? '').toString().toLowerCase();
     final isSalonFlag = (sp['isSalon'] ?? sp['IsSalon'] ?? false) == true || spRole == 'salon' || spRole == 'organization';
     final spId = (sp['id'] ?? sp['Id'] ?? '').toString();
 
-    // 1. Exclude the salon account itself
+    // Exclude ONLY if explicitly flagged as salon/organization account
     if (isSalonFlag) return false;
-    if (_mySalonId != null && _mySalonId!.isNotEmpty && spId == _mySalonId) return false;
-    if (_mySalonName != null && _mySalonName!.isNotEmpty && spName.toLowerCase() == _mySalonName!.toLowerCase()) return false;
+    if (_mySalonId != null && _mySalonId!.isNotEmpty && isSalonFlag && spId == _mySalonId) return false;
 
-    // Collect all associated salon IDs and salon Names for this specialist
-    final Set<String> associatedSalonIds = {};
-    final Set<String> associatedSalonNames = {};
-
-    void addSalonInfo(dynamic id, dynamic name) {
-      if (id != null && id.toString().isNotEmpty) {
-        associatedSalonIds.add(id.toString());
-      }
-      if (name != null && name.toString().isNotEmpty) {
-        final str = name.toString();
-        if (str.contains(',')) {
-          for (final part in str.split(',')) {
-            final trimmed = part.trim();
-            if (trimmed.isNotEmpty) associatedSalonNames.add(trimmed.toLowerCase());
-          }
-        } else {
-          associatedSalonNames.add(str.toLowerCase());
-        }
-      }
-    }
-
-    // Direct fields
-    addSalonInfo(
-      sp['salonId'] ?? sp['SalonId'] ?? sp['organizationId'],
-      sp['salonName'] ?? sp['SalonName'] ?? sp['salon'],
-    );
-
-    // List of salonIds or salonNames
-    final rawIds = sp['salonIds'] ?? sp['SalonIds'];
-    if (rawIds is List) {
-      for (final id in rawIds) {
-        if (id != null) associatedSalonIds.add(id.toString());
-      }
-    }
-    final rawNames = sp['salonNames'] ?? sp['SalonNames'];
-    if (rawNames is List) {
-      for (final n in rawNames) {
-        if (n != null) associatedSalonNames.add(n.toString().toLowerCase());
-      }
-    }
-
-    // Workplaces list or JSON string
-    dynamic workplaces = sp['workplaces'] ?? sp['Workplaces'] ?? sp['salons'] ?? sp['Salons'];
-    if (workplaces is String && workplaces.isNotEmpty && workplaces != '[]') {
-      try {
-        workplaces = jsonDecode(workplaces);
-      } catch (_) {}
-    }
-    if (workplaces is List) {
-      for (final wp in workplaces) {
-        if (wp is Map) {
-          addSalonInfo(
-            wp['salonId'] ?? wp['SalonId'] ?? wp['id'],
-            wp['salonName'] ?? wp['SalonName'] ?? wp['name'],
-          );
-        } else if (wp is String) {
-          associatedSalonNames.add(wp.toLowerCase());
-        }
-      }
-    }
-
-    // If no salon info is specified on the specialist at all, include them
-    if (associatedSalonIds.isEmpty && associatedSalonNames.isEmpty) {
-      return true;
-    }
-
-    // 2. Check if AT LEAST ONE of the associated salon IDs or names matches current salon
-    if (_mySalonId != null && _mySalonId!.isNotEmpty) {
-      if (associatedSalonIds.contains(_mySalonId)) {
-        return true;
-      }
-    }
-
-    if (_mySalonName != null && _mySalonName!.isNotEmpty) {
-      final targetLower = _mySalonName!.toLowerCase();
-      // Check if any associated salon name matches or contains current salon name
-      for (final sName in associatedSalonNames) {
-        if (sName.contains(targetLower) || targetLower.contains(sName)) {
-          return true;
-        }
-      }
-    }
-
-    // If salon info exists but NONE of them matched the current salon, exclude
-    return false;
+    return true;
   }
 
   void _onSearchChanged(String val) {

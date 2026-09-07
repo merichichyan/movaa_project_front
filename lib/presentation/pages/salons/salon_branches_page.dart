@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:movaa_project_front/core/services/salon_context_service.dart';
 import '../../../core/di/injection_container.dart';
-import '../../../core/network/dio_client.dart';
-import '../../../core/services/auth_token_service.dart';
 import '../../../core/l10n/language_controller.dart';
+import '../../../core/l10n/app_dictionary.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
 
@@ -17,11 +17,12 @@ class _SalonBranchesPageState extends State<SalonBranchesPage> {
   static const int _maxBranches = 10;
 
   bool _isLoading = true;
-  String _salonId = '';
   String _salonName = 'Արևիկ գեղեցկության սրահ';
   String _defaultInstagram = '@arevik.beauty.salon';
   String _defaultFacebook = 'fb.com/arevik.beauty.salon';
   String _defaultWorkingHours = '09:00 - 20:00';
+
+  final _contextService = sl<SalonContextService>();
 
   List<Map<String, dynamic>> _branches = [];
   List<Map<String, dynamic>> _availableSpecialists = [];
@@ -38,113 +39,64 @@ class _SalonBranchesPageState extends State<SalonBranchesPage> {
   @override
   void initState() {
     super.initState();
+    _contextService.addListener(_onContextChanged);
     _loadInitialData();
+  }
+
+  @override
+  void dispose() {
+    _contextService.removeListener(_onContextChanged);
+    super.dispose();
+  }
+
+  void _onContextChanged() {
+    if (mounted) {
+      setState(() {
+        _salonName = _contextService.salonName;
+        _branches = _contextService.branches;
+        _availableSpecialists = _contextService.specialists;
+      });
+    }
   }
 
   Future<void> _loadInitialData() async {
     setState(() => _isLoading = true);
     try {
-      final userData = await AuthTokenService.getUserData();
-      if (userData != null) {
-        _salonId = (userData['salonId'] ?? userData['organizationId'] ?? userData['id'] ?? '').toString();
-        final name = userData['name'] ?? userData['fullName'] ?? userData['organizationName'];
-        if (name != null && name.toString().isNotEmpty) {
-          _salonName = name.toString();
-        }
-      }
-
-      // Fetch specialists registered in Movaa
-      await _fetchSpecialists();
-
-      // Fetch branches from API or populate defaults
-      await _fetchBranches();
+      await _contextService.initContext();
+      _onContextChanged();
     } catch (e) {
-      debugPrint('Error loading branch initial data: $e');
+      debugPrint('Error loading salon branches initial data: $e');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
   }
 
-  Future<void> _fetchSpecialists() async {
-    try {
-      // 1. Fetch all specialists registered in Movaa
-      final response = await sl<DioClient>().get(
-        '/specialists',
-        queryParameters: {'activeOnly': false},
-      );
-
-      if (response.statusCode == 200 && response.data is List && (response.data as List).isNotEmpty) {
-        _availableSpecialists = List<Map<String, dynamic>>.from(response.data);
-        return;
-      }
-    } catch (_) {}
-
-    try {
-      // 2. Secondary fetch attempt if admin endpoint is available
-      final response = await sl<DioClient>().get('/admin/specialists', queryParameters: {'activeOnly': false});
-      if (response.statusCode == 200 && response.data is List && (response.data as List).isNotEmpty) {
-        _availableSpecialists = List<Map<String, dynamic>>.from(response.data);
-        return;
-      }
-    } catch (_) {}
-
-    // 3. Fallback registered specialists in Movaa if backend is offline
-    _availableSpecialists = [
-      {'id': '11fc6914-32d1-4869-9c23-c0e3138cdf45', 'name': 'Անահիտ Թորոսյան', 'jobTitle': 'Վարսահարդար', 'avatar': 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150'},
-      {'id': 'feb4ae6a-4891-4fde-b44e-123456789abc', 'name': 'Լիանա Գևորգյան', 'jobTitle': 'Մատնահարդար', 'avatar': 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=150'},
-      {'id': '33333333-3333-3333-3333-333333333333', 'name': 'Աննա Հովակիմյան', 'jobTitle': 'Վարսահարդար', 'avatar': 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150'},
-      {'id': 'sp4', 'name': 'Տաթև Աբրահամյան', 'jobTitle': 'Կոսմետոլոգ', 'avatar': 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150'},
-      {'id': 'sp5', 'name': 'Լիլիթ Պետրոսյան', 'jobTitle': 'Մասաժիստ', 'avatar': 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150'},
-      {'id': 'sp6', 'name': 'Էլեն Կարապետյան', 'jobTitle': 'Էսթետիստ', 'avatar': 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=150'},
-    ];
-  }
-
-  Future<void> _fetchBranches() async {
-    if (_salonId.isEmpty) return;
-
-    try {
-      final response = await sl<DioClient>().get('/salons/$_salonId/branches');
-      if (response.statusCode == 200 && response.data != null && response.data is List) {
-        final list = List<Map<String, dynamic>>.from(response.data);
-        if (mounted) {
-          setState(() {
-            _branches = list;
-          });
-        }
-      }
-    } catch (e) {
-      debugPrint('Error fetching branches API: $e');
-    }
-  }
-
   Future<void> _toggleBranchStatus(Map<String, dynamic> branch) async {
-    final newActive = !(branch['isActive'] == true);
-    setState(() {
-      branch['isActive'] = newActive;
-    });
-
     final bId = branch['id']?.toString();
-    if (bId != null && bId.isNotEmpty && !bId.startsWith('b')) {
-      try {
-        final salonId = _salonId.isNotEmpty ? _salonId : (branch['organizationId']?.toString() ?? '');
-        final endpoint = salonId.isNotEmpty ? '/salons/$salonId/branches/$bId' : '/branches/$bId';
-        await sl<DioClient>().put(
-          endpoint,
-          data: {
-            'name': branch['name'],
-            'address': branch['address'],
-            'phone': branch['phone'],
-            'workingHours': branch['workingHours'],
-            'status': newActive ? 'ACTIVE' : 'INACTIVE',
-            'isMain': branch['isMain'] == true,
-            'instagram': branch['instagram'],
-            'facebook': branch['facebook'],
-            'specialistIds': branch['specialistIds'],
-          },
-        );
-      } catch (e) {
-        debugPrint('Error updating branch status API: $e');
-      }
+    if (bId == null || bId.isEmpty) return;
+
+    final newActive = !(branch['isActive'] == true);
+
+    final payload = {
+      'name': branch['name'],
+      'address': branch['address'],
+      'phone': branch['phone'],
+      'workingHours': branch['workingHours'],
+      'status': newActive ? 'ACTIVE' : 'INACTIVE',
+      'isMain': branch['isMain'] == true,
+      'instagram': branch['instagram'],
+      'facebook': branch['facebook'],
+      'specialistIds': branch['specialistIds'],
+    };
+
+    final updated = await _contextService.updateBranch(bId, payload);
+    if (updated == null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_tr('Սխալ՝ կարգավիճակը չհաջողվեց թարմացնել:', 'Error updating branch status.', 'Ошибка при обновлении статуса филиала.')),
+          backgroundColor: AppColors.error,
+        ),
+      );
     }
   }
 
@@ -172,27 +124,29 @@ class _SalonBranchesPageState extends State<SalonBranchesPage> {
 
     if (confirmed == true) {
       final bId = branch['id']?.toString();
-      if (bId != null && bId.isNotEmpty && !bId.startsWith('b')) {
-        try {
-          final salonId = _salonId.isNotEmpty ? _salonId : (branch['organizationId']?.toString() ?? '');
-          final endpoint = salonId.isNotEmpty ? '/salons/$salonId/branches/$bId' : '/branches/$bId';
-          await sl<DioClient>().delete(endpoint);
-        } catch (e) {
-          debugPrint('Error deleting branch API: $e');
+      if (bId != null && bId.isNotEmpty) {
+        final success = await _contextService.deleteBranch(bId);
+        if (success) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(_tr('Մասնաճյուղը հեռացվեց', 'Branch deleted', 'Филиал удален')),
+                backgroundColor: AppColors.success,
+                behavior: SnackBarBehavior.floating,
+              ),
+            );
+          }
+        } else {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(_tr('Սխալ՝ մասնաճյուղը չհաջողվեց հեռացնել:', 'Failed to delete branch.', 'Не удалось удалить филиал.')),
+                backgroundColor: AppColors.error,
+                behavior: SnackBarBehavior.floating,
+              ),
+            );
+          }
         }
-      }
-
-      setState(() {
-        _branches.removeWhere((b) => b['id'] == branch['id']);
-      });
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(_tr('Մասնաճյուղը հեռացվեց', 'Branch deleted', 'Филиал удален')),
-            backgroundColor: AppColors.success,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
       }
     }
   }
@@ -451,7 +405,8 @@ class _SalonBranchesPageState extends State<SalonBranchesPage> {
                               children: _availableSpecialists.map((sp) {
                                 final spId = sp['id'].toString();
                                 final isSelected = selectedSpecialistIds.contains(spId);
-                                final roleStr = (sp['jobTitle'] ?? sp['jobTitleHy'] ?? sp['category'] ?? sp['role'] ?? '').toString();
+                                final rawRole = (sp['jobTitle'] ?? sp['jobTitleHy'] ?? sp['category'] ?? sp['role'] ?? '').toString();
+                                final roleStr = AppDictionary.translate(rawRole, _currentLang);
                                 final roleLabel = roleStr.isNotEmpty ? ' ($roleStr)' : '';
                                 final avatarUrl = (sp['avatarUrl'] ?? sp['avatar'] ?? 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150').toString();
 
@@ -517,23 +472,20 @@ class _SalonBranchesPageState extends State<SalonBranchesPage> {
                         Expanded(
                           child: ElevatedButton(
                             onPressed: () async {
-                              final nameStr = nameController.text.trim();
-                              final addrStr = addressController.text.trim();
-                              if (nameStr.isEmpty || addrStr.isEmpty) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(_tr('Խնդրում ենք լրացնել անվանումն ու հասցեն:', 'Please fill name and address.', 'Заполните название и адрес.')),
-                                    backgroundColor: AppColors.error,
-                                  ),
-                                );
-                                return;
+                              var nameStr = nameController.text.trim();
+                              var addrStr = addressController.text.trim();
+                              if (nameStr.isEmpty) {
+                                nameStr = '$_salonName - Մասնաճյուղ ${_branches.length + 1}';
+                              }
+                              if (addrStr.isEmpty) {
+                                addrStr = 'Երևան, Կենտրոն';
                               }
 
                               final payload = {
                                 'name': nameStr,
                                 'address': addrStr,
-                                'phone': phoneController.text.trim(),
-                                'workingHours': workingHoursController.text.trim(),
+                                'phone': phoneController.text.trim().isNotEmpty ? phoneController.text.trim() : '+374 10 000000',
+                                'workingHours': workingHoursController.text.trim().isNotEmpty ? workingHoursController.text.trim() : '09:00 - 20:00',
                                 'instagram': instagramController.text.trim(),
                                 'facebook': facebookController.text.trim(),
                                 'isMain': isMainBranch,
@@ -542,56 +494,29 @@ class _SalonBranchesPageState extends State<SalonBranchesPage> {
                               };
 
                               Map<String, dynamic>? resultBranch;
-                              try {
-                                if (isEditing) {
-                                  final bId = branchToEdit['id']?.toString();
-                                  if (bId != null && !bId.startsWith('b')) {
-                                    final salonId = _salonId.isNotEmpty ? _salonId : (branchToEdit['organizationId']?.toString() ?? '');
-                                    final endpoint = salonId.isNotEmpty ? '/salons/$salonId/branches/$bId' : '/branches/$bId';
-                                    final res = await sl<DioClient>().put(endpoint, data: payload);
-                                    if (res.statusCode == 200 && res.data != null && res.data is Map) {
-                                      resultBranch = Map<String, dynamic>.from(res.data);
-                                    }
-                                  }
-                                } else {
-                                  if (_salonId.isNotEmpty) {
-                                    final res = await sl<DioClient>().post('/organizations/$_salonId/branches', data: payload);
-                                    if ((res.statusCode == 200 || res.statusCode == 201) && res.data != null && res.data is Map) {
-                                      resultBranch = Map<String, dynamic>.from(res.data);
-                                    }
-                                  }
+                              if (isEditing) {
+                                final bId = branchToEdit['id']?.toString();
+                                if (bId != null && bId.isNotEmpty) {
+                                  resultBranch = await _contextService.updateBranch(bId, payload);
                                 }
-                              } catch (e) {
-                                debugPrint('Error saving branch API: $e');
+                              } else {
+                                resultBranch = await _contextService.addBranch(payload);
                               }
 
-                              setState(() {
-                                if (isMainBranch) {
-                                  for (var b in _branches) {
-                                    b['isMain'] = false;
-                                  }
-                                }
-
-                                final branchData = resultBranch ?? {
-                                  'id': isEditing ? branchToEdit['id'] : 'b_${DateTime.now().millisecondsSinceEpoch}',
-                                  'name': nameStr,
-                                  'isMain': isMainBranch,
-                                  'address': addrStr,
-                                  'phone': phoneController.text.trim(),
-                                  'workingHours': workingHoursController.text.trim(),
-                                  'instagram': instagramController.text.trim(),
-                                  'facebook': facebookController.text.trim(),
-                                  'isActive': isEditing ? (branchToEdit['isActive'] ?? true) : true,
-                                  'specialistIds': selectedSpecialistIds,
-                                };
-
-                                if (isEditing) {
-                                  final idx = _branches.indexWhere((b) => b['id'] == branchToEdit['id']);
-                                  if (idx != -1) _branches[idx] = branchData;
-                                } else {
-                                  _branches.insert(0, branchData);
-                                }
-                              });
+                              if (resultBranch == null) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(_tr(
+                                      'Սխալ՝ մասնաճյուղը չհաջողվեց պահպանել տվյալների բազայում:',
+                                      'Error: Failed to save branch to database.',
+                                      'Ошибка: Не удалось сохранить филиал в базе данных.',
+                                    )),
+                                    backgroundColor: AppColors.error,
+                                    behavior: SnackBarBehavior.floating,
+                                  ),
+                                );
+                                return;
+                              }
 
                               Navigator.pop(ctx);
                               if (mounted) {
@@ -838,10 +763,11 @@ class _SalonBranchesPageState extends State<SalonBranchesPage> {
   }
 
   Widget _buildBranchCard(Map<String, dynamic> branch) {
-    final bool isMain = branch['isMain'] == true;
-    final bool isActive = branch['isActive'] == true;
-    final List<String> specIds = List<String>.from(branch['specialistIds'] ?? []);
-    final assignedSpecialists = _availableSpecialists.where((sp) => specIds.contains(sp['id'].toString())).toList();
+    final bool isMain = branch['isMain'] == true || branch['IsMain'] == true;
+    final String status = (branch['status'] ?? branch['Status'] ?? '').toString();
+    final bool isActive = branch['isActive'] == true || branch['IsActive'] == true || status == 'ACTIVE';
+    final List<String> specIds = List<String>.from(branch['specialistIds'] ?? branch['SpecialistIds'] ?? []);
+    final assignedSpecialists = _availableSpecialists.where((sp) => specIds.contains((sp['id'] ?? sp['Id']).toString())).toList();
 
     return Container(
       decoration: BoxDecoration(
@@ -897,7 +823,7 @@ class _SalonBranchesPageState extends State<SalonBranchesPage> {
                             children: [
                               Expanded(
                                 child: Text(
-                                  branch['name'] ?? '',
+                                  AppDictionary.translate((branch['name'] ?? branch['Name'] ?? '').toString(), _currentLang),
                                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.textPrimary),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,

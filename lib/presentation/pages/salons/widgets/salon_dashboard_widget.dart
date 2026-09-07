@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:movaa_project_front/presentation/widgets/app_story_promo_dialog.dart';
-import '../../../../core/services/auth_token_service.dart';
-import '../../../../features/home/data/models/salon_model.dart';
-import '../salon_details_page.dart';
-
+import '../../../../core/di/injection_container.dart';
+import '../../../../core/l10n/app_dictionary.dart';
+import '../../../../core/l10n/language_controller.dart';
+import '../../../../core/l10n/language_model.dart';
+import '../../../../core/services/salon_context_service.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../features/home/data/datasources/booking_remote_datasource.dart';
+import '../../../../features/home/data/models/booking_model.dart';
 
 class SalonDashboardWidget extends StatefulWidget {
   const SalonDashboardWidget({super.key});
@@ -13,436 +16,769 @@ class SalonDashboardWidget extends StatefulWidget {
 }
 
 class _SalonDashboardWidgetState extends State<SalonDashboardWidget> {
-  String _selectedBranch = 'All Branches';
-  String _selectedPeriod = 'May 12 – May 18, 2025';
-  String _chartPeriod = 'This Week';
+  bool _isLoading = true;
   String _salonName = 'Արևիկ գեղեցկության սրահ';
+  String _salonId = '';
 
-  List<String> _branchOptions = ['All Branches', 'Komitas Branch', 'Kentron Branch', 'Arabkir Branch'];
-  final List<String> _periodOptions = ['May 12 – May 18, 2025', 'Today', 'This Week', 'This Month', '3 Months'];
-  final List<String> _chartPeriodOptions = ['This Week', 'This Month', '3 Months'];
+  final _contextService = sl<SalonContextService>();
 
-  List<Map<String, dynamic>> _branchesData = [];
+  // Filter States
+  String _selectedBranchId = 'all'; // 'all' or branch ID
+  String _selectedSpecialistId = 'all'; // 'all' or specialist ID
+  String _selectedPeriod = '3months'; // 'today', 'week', 'month', '3months'
+
+  // Data Collections
+  List<Map<String, dynamic>> _branches = [];
+  List<Map<String, dynamic>> _specialists = [];
+  List<BookingModel> _allBookings = [];
+
+  Set<String> _activeServiceNames = {};
+  Map<String, Map<String, String>> _activeServiceTranslations = {};
 
   @override
   void initState() {
     super.initState();
-    _loadSalonData();
+    LanguageController.instance.addListener(_onLanguageChanged);
+    _contextService.addListener(_onContextChanged);
+    _loadDashboardData();
   }
 
-  Future<void> _loadSalonData() async {
+  @override
+  void dispose() {
+    LanguageController.instance.removeListener(_onLanguageChanged);
+    _contextService.removeListener(_onContextChanged);
+    super.dispose();
+  }
+
+  void _onLanguageChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _onContextChanged() {
+    if (mounted) {
+      setState(() {
+        _salonId = _contextService.salonId;
+        _salonName = _contextService.salonName;
+        _branches = _contextService.branches;
+        _specialists = _contextService.specialists;
+      });
+    }
+  }
+
+  String _tr(String hy, String en, String ru) {
+    final lang = LanguageController.instance.currentLanguageCode;
+    if (lang == 'en') return en;
+    if (lang == 'ru') return ru;
+    return hy;
+  }
+
+  String _getDisplayServiceName(String rawName) {
+    final lang = LanguageController.instance.currentLanguageCode;
+    final key = rawName.trim().toLowerCase();
+
+    if (_activeServiceTranslations.containsKey(key)) {
+      final map = _activeServiceTranslations[key]!;
+      return map[lang] ?? map['hy'] ?? rawName;
+    }
+
+    return AppDictionary.translate(rawName, lang);
+  }
+
+  Future<void> _loadDashboardData() async {
+    setState(() => _isLoading = true);
     try {
-      final userData = await AuthTokenService.getUserData();
-      if (userData != null) {
-        _salonName = userData['name'] ?? userData['fullName'] ?? userData['organizationName'] ?? 'Արևիկ գեղեցկության սրահ';
+      await _contextService.initContext();
+      _onContextChanged();
+      await _fetchBookings();
+    } catch (e) {
+      debugPrint('Error loading salon dashboard data: $e');
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  // ── FETCH BOOKINGS ──
+  Future<void> _fetchBookings() async {
+    List<BookingModel> loaded = [];
+    if (_salonId.isNotEmpty) {
+      try {
+        loaded = await sl<BookingRemoteDataSource>().getSalonBookings(_salonId);
+      } catch (_) {}
+    }
+
+    if (loaded.isEmpty) {
+      try {
+        loaded = await sl<BookingRemoteDataSource>().getUserBookings();
+      } catch (_) {}
+    }
+
+    final cutoffDate = DateTime.now().subtract(const Duration(days: 90));
+    _allBookings = loaded
+        .where((b) =>
+            b.bookingDate.isAfter(cutoffDate) &&
+            b.status.toLowerCase() != 'cancelled')
+        .toList();
+  }
+
+  // ── AVAILABLE SPECIALISTS FOR CURRENT BRANCH ──
+  List<Map<String, dynamic>> get _availableSpecialistsForSelectedBranch {
+    if (_selectedBranchId == 'all') {
+      return _specialists;
+    }
+    return _specialists.where((s) {
+      final bId = s['branchId']?.toString();
+      final bIds =
+          (s['branchIds'] as List?)?.map((e) => e.toString()).toList() ?? [];
+      return bId == _selectedBranchId || bIds.contains(_selectedBranchId);
+    }).toList();
+  }
+
+  // ── FILTERED BOOKINGS (BRANCH + SPECIALIST + PERIOD) ──
+  List<BookingModel> get _filteredBookings {
+    final now = DateTime.now();
+
+    return _allBookings.where((b) {
+      // 1. Branch Filter
+      if (_selectedBranchId != 'all') {
+        final bBranchId =
+            b.rawJson['branchId'] ?? b.rawJson['SalonBranchId'] ?? '';
+        if (bBranchId.toString().isNotEmpty) {
+          if (bBranchId.toString() != _selectedBranchId) return false;
+        } else {
+          // Check specialist branch
+          final spec = _specialists.firstWhere(
+            (s) => s['id'] == b.specialistId,
+            orElse: () => {},
+          );
+          if (spec.isNotEmpty) {
+            final specBId = spec['branchId']?.toString();
+            final specBIds = (spec['branchIds'] as List?)
+                    ?.map((e) => e.toString())
+                    .toList() ??
+                [];
+            if (specBId != _selectedBranchId &&
+                !specBIds.contains(_selectedBranchId)) {
+              return false;
+            }
+          }
+        }
       }
 
-      // Default branches data for salon management
-      if (_branchesData.isEmpty) {
-        _branchesData = [
-          {
-            'id': 'b1',
-            'name': 'Komitas Branch',
-            'address': 'Komitas 15, Yerevan',
-            'revenue': '֏ 1,850,000',
-            'revenueGrowth': '↑ 12.5%',
-            'bookings': '42',
-            'completionRate': '88%',
-            'specialists': '6',
-            'services': '24',
-            'status': 'Active',
-          },
-          {
-            'id': 'b2',
-            'name': 'Kentron Branch',
-            'address': 'Tumanyan 8, Yerevan',
-            'revenue': '֏ 2,100,000',
-            'revenueGrowth': '↑ 15.3%',
-            'bookings': '51',
-            'completionRate': '90%',
-            'specialists': '7',
-            'services': '28',
-            'status': 'Active',
-          },
-          {
-            'id': 'b3',
-            'name': 'Arabkir Branch',
-            'address': 'Komitas 45, Yerevan',
-            'revenue': '֏ 900,000',
-            'revenueGrowth': '↑ 8.1%',
-            'bookings': '28',
-            'completionRate': '82%',
-            'specialists': '5',
-            'services': '20',
-            'status': 'Active',
-          },
-        ];
+      // 2. Specialist Filter
+      if (_selectedSpecialistId != 'all') {
+        if (b.specialistId != _selectedSpecialistId) return false;
       }
-    } catch (_) {
+
+      // 3. Period Filter
+      if (_selectedPeriod == 'today') {
+        return b.bookingDate.year == now.year &&
+            b.bookingDate.month == now.month &&
+            b.bookingDate.day == now.day;
+      } else if (_selectedPeriod == 'week') {
+        final weekAgo = now.subtract(const Duration(days: 7));
+        return b.bookingDate.isAfter(weekAgo);
+      } else if (_selectedPeriod == 'month') {
+        return b.bookingDate.year == now.year &&
+            b.bookingDate.month == now.month;
+      }
+
+      // Default '3months' tab
+      return true;
+    }).toList();
+  }
+
+  // ── REAL DATA CALCULATIONS ──
+  double get _totalRevenue {
+    return _filteredBookings.fold<double>(0.0, (sum, b) => sum + b.price);
+  }
+
+  int get _totalBookingsCount {
+    return _filteredBookings.length;
+  }
+
+  double get _avgTicketPrice {
+    if (_totalBookingsCount == 0) return 0.0;
+    return _totalRevenue / _totalBookingsCount;
+  }
+
+  double get _occupancyRate {
+    if (_filteredBookings.isEmpty) return 0.0;
+    final totalMinutesBooked =
+        _filteredBookings.fold<int>(0, (sum, b) => sum + b.durationMinutes);
+
+    int activeSpecsCount = _selectedSpecialistId != 'all'
+        ? 1
+        : (_availableSpecialistsForSelectedBranch.isEmpty
+            ? 5
+            : _availableSpecialistsForSelectedBranch.length);
+
+    double availableMinsPerSpec = 480;
+    if (_selectedPeriod == 'week') availableMinsPerSpec = 480 * 6;
+    if (_selectedPeriod == 'month') availableMinsPerSpec = 480 * 24;
+    if (_selectedPeriod == '3months') availableMinsPerSpec = 480 * 72;
+
+    double totalAvailableMins = availableMinsPerSpec * activeSpecsCount;
+    final rate = (totalMinutesBooked / totalAvailableMins) * 100;
+    return rate > 100 ? 100.0 : rate;
+  }
+
+  double get _clientRetentionRate {
+    if (_filteredBookings.isEmpty) return 0.0;
+    final clientMap = <String, int>{};
+    for (final b in _filteredBookings) {
+      final key = b.userEmail.isNotEmpty ? b.userEmail : b.userId;
+      clientMap[key] = (clientMap[key] ?? 0) + 1;
     }
+    final totalUnique = clientMap.length;
+    if (totalUnique == 0) return 0.0;
+    final repeatClients = clientMap.values.where((count) => count > 1).length;
+    return (repeatClients / totalUnique) * 100;
   }
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth;
-        final isDesktop = width >= 1024;
-        final isTablet = width >= 700 && width < 1024;
-        final isMobileSmall = width < 400;
-
-        return Container(
-          color: const Color(0xFFF8F9FD),
-          child: SingleChildScrollView(
-            padding: EdgeInsets.symmetric(
-              horizontal: isDesktop ? 28 : (isTablet ? 20 : 12),
-              vertical: isDesktop ? 24 : 16,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // 1. TOP HEADER & CONTEXT SWITCHER BAR
-                _buildTopHeader(isDesktop, isTablet, isMobileSmall),
-                const SizedBox(height: 20),
-
-                // 2. GREETING BANNER
-                _buildGreetingSection(isDesktop),
-                const SizedBox(height: 20),
-
-                // 3. STAT CARDS GRID (4 KPI Cards)
-                _buildStatCardsGrid(width),
-                const SizedBox(height: 24),
-
-                // 4. MAIN DASHBOARD CONTENT (Charts + Bookings Feed + Top Performer/Quick Actions)
-                if (isDesktop)
-                  _buildDesktopMiddleSection()
-                else
-                  _buildMobileMiddleSection(width),
-
-                const SizedBox(height: 28),
-
-                // 5. BRANCH PERFORMANCE TABLE
-                _buildBranchPerformanceSection(width),
-                const SizedBox(height: 40),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  // ------------------ TOP HEADER ------------------
-  Widget _buildTopHeader(bool isDesktop, bool isTablet, bool isMobileSmall) {
-    return Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 12,
-      runSpacing: 12,
-      children: [
-        // Left: Logo & Brand Title
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF7557FF), Color(0xFF5A3AE0)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(12),
-                boxShadow: [
-                  BoxShadow(
-                    color: Color(0xFF7557FF).withValues(alpha: 0.3),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: const Icon(Icons.storefront_rounded, color: Colors.white, size: 22),
-            ),
-            const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _salonName,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF1F2937),
-                    letterSpacing: -0.3,
-                  ),
-                ),
-                const Text(
-                  'Salon Management',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Color(0xFF6B7280),
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-
-        // Right Controls: Branch Dropdown, Date Picker, Bell, Owner Avatar
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            // Branch Dropdown Selector
-            Container(
-              height: 40,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFFE5E7EB)),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.03),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<String>(
-                  value: _branchOptions.contains(_selectedBranch) ? _selectedBranch : _branchOptions.first,
-                  icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF6B7280), size: 18),
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF1F2937)),
-                  onChanged: (val) {
-                    if (val != null) setState(() => _selectedBranch = val);
-                  },
-                  items: _branchOptions.map((b) {
-                    return DropdownMenuItem<String>(
-                      value: b,
-                      child: Text(b),
-                    );
-                  }).toList(),
-                ),
-              ),
-            ),
-
-            // Date Range Dropdown Picker
-            Container(
-              height: 40,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFFE5E7EB)),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.03),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<String>(
-                  value: _selectedPeriod,
-                  icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF6B7280), size: 18),
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF1F2937)),
-                  onChanged: (val) {
-                    if (val != null) setState(() => _selectedPeriod = val);
-                  },
-                  items: _periodOptions.map((p) {
-                    return DropdownMenuItem<String>(
-                      value: p,
-                      child: Text(p),
-                    );
-                  }).toList(),
-                ),
-              ),
-            ),
-
-            // Owner Badge
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFFE5E7EB)),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const CircleAvatar(
-                    radius: 14,
-                    backgroundImage: NetworkImage('https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150'),
-                    backgroundColor: Color(0xFF7557FF),
-                  ),
-                  const SizedBox(width: 8),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text(
-                        'Owner',
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF1F2937)),
-                      ),
-                      Text(
-                        _salonName,
-                        style: const TextStyle(fontSize: 10, color: Color(0xFF6B7280)),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(width: 4),
-                  const Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: Color(0xFF6B7280)),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            ElevatedButton.icon(
-              onPressed: () {
-                AppStoryPromoDialog.show(
-                  context: context,
-                  salonOrSpecialistName: _salonName,
-                );
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF6366F1),
-                minimumSize: const Size(0, 36),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                elevation: 0,
-              ),
-              icon: const Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 16),
-              label: const Text(
-                'Story Generator',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  // ------------------ GREETING SECTION ------------------
-  Widget _buildGreetingSection(bool isDesktop) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text(
-              'Good morning, $_salonName! ',
-              style: TextStyle(
-                fontSize: isDesktop ? 24 : 18,
-                fontWeight: FontWeight.w800,
-                color: const Color(0xFF111827),
-                letterSpacing: -0.5,
-              ),
-            ),
-            const Text('👋', style: TextStyle(fontSize: 20)),
-          ],
-        ),
-        const SizedBox(height: 4),
-        const Text(
-          "Here's what's happening with your business today.",
-          style: TextStyle(
-            fontSize: 13,
-            color: Color(0xFF6B7280),
-            fontWeight: FontWeight.w400,
-          ),
-        ),
-      ],
-    );
-  }
-
-  // ------------------ STAT CARDS GRID ------------------
-  Widget _buildStatCardsGrid(double screenWidth) {
-    int crossAxisCount = 4;
-    if (screenWidth < 600) {
-      crossAxisCount = 1;
-    } else if (screenWidth < 1100) {
-      crossAxisCount = 2;
-    }
-
-    final cards = [
-      _buildStatCard(
-        title: 'Total Revenue',
-        value: '֏ 4,850,000',
-        subtitle: '↑ 14.2% vs last month',
-        subtitleColor: const Color(0xFF16A34A),
-        icon: Icons.attach_money_rounded,
-        iconBg: const Color(0xFFF3E8FF),
-        iconColor: const Color(0xFF7557FF),
-      ),
-      _buildStatCard(
-        title: 'Total Bookings',
-        value: '412',
-        subtitle: '88% completed',
-        subtitleColor: const Color(0xFF16A34A),
-        icon: Icons.calendar_today_rounded,
-        iconBg: const Color(0xFFEFF6FF),
-        iconColor: const Color(0xFF3B82F6),
-      ),
-      _buildStatCard(
-        title: 'Services Provided',
-        value: '528',
-        subtitle: 'Top: Hair Coloring',
-        subtitleColor: const Color(0xFF6B7280),
-        icon: Icons.content_cut_rounded,
-        iconBg: const Color(0xFFDCFCE7),
-        iconColor: const Color(0xFF16A34A),
-      ),
-      _buildStatCard(
-        title: 'Active Specialists',
-        value: '18',
-        subtitle: 'Across 3 branches',
-        subtitleColor: const Color(0xFF6B7280),
-        icon: Icons.people_outline_rounded,
-        iconBg: const Color(0xFFFFEDD5),
-        iconColor: const Color(0xFFEA580C),
-      ),
-    ];
-
-    if (crossAxisCount == 1) {
-      return Column(
-        children: cards.map((c) => Padding(padding: const EdgeInsets.only(bottom: 12), child: c)).toList(),
+    if (_isLoading) {
+      return const Center(
+        child: CircularProgressIndicator(color: AppColors.primary),
       );
     }
 
-    return GridView.count(
-      crossAxisCount: crossAxisCount,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      crossAxisSpacing: 16,
-      mainAxisSpacing: 16,
-      childAspectRatio: screenWidth > 1200 ? 2.4 : (screenWidth > 800 ? 2.1 : 1.8),
-      children: cards,
+    return Material(
+      type: MaterialType.transparency,
+      child: RefreshIndicator(
+        onRefresh: _loadDashboardData,
+        color: AppColors.primary,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildHeaderBanner(),
+              const SizedBox(height: 20),
+              _buildFiltersBar(),
+              const SizedBox(height: 20),
+              _buildKpiGrid(),
+              const SizedBox(height: 24),
+              _buildRevenueChartSection(),
+              const SizedBox(height: 24),
+              _buildOccupancyHeatmap(),
+              const SizedBox(height: 24),
+              _buildTopServicesSection(),
+              const SizedBox(height: 24),
+              _buildTopClientsSection(),
+              const SizedBox(height: 24),
+              _buildAdditionalInsightsSection(),
+              const SizedBox(height: 100),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
-  Widget _buildStatCard({
+  // ── 1. HEADER BANNER ──
+  Widget _buildHeaderBanner() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF6E4AFF), Color(0xFF906CFF)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF6E4AFF).withValues(alpha: 0.3),
+            blurRadius: 16,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white, width: 2),
+            ),
+            child: const CircleAvatar(
+              radius: 28,
+              backgroundColor: Colors.white24,
+              child:
+                  Icon(Icons.storefront_rounded, size: 30, color: Colors.white),
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      _tr('Բարև, ', 'Hello, ', 'Привет, '),
+                      style:
+                          const TextStyle(color: Colors.white70, fontSize: 15),
+                    ),
+                    Flexible(
+                      child: Text(
+                        _salonName,
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _tr(
+                      'Սրահի կառավարման վահանակ (3 ամիս)',
+                      'Salon Management Dashboard (3 months)',
+                      'Панель управления салоном (3 мес)'),
+                  style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.9), fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          ValueListenableBuilder<Locale>(
+            valueListenable: LanguageController.instance,
+            builder: (context, currentLocale, _) {
+              final currentLang =
+                  LanguageModel.fromCode(currentLocale.languageCode);
+              return Material(
+                type: MaterialType.transparency,
+                child: PopupMenuButton<String>(
+                  onSelected: (code) {
+                    LanguageController.instance.changeLanguage(code);
+                  },
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16)),
+                  offset: const Offset(0, 44),
+                  itemBuilder: (context) =>
+                      LanguageModel.supportedLanguages.map((lang) {
+                    final isSelected = lang.code == currentLang.code;
+                    return PopupMenuItem<String>(
+                      value: lang.code,
+                      child: Row(
+                        children: [
+                          Text(lang.flag, style: const TextStyle(fontSize: 18)),
+                          const SizedBox(width: 10),
+                          Text(
+                            lang.nativeName,
+                            style: TextStyle(
+                              fontWeight: isSelected
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                              color: isSelected
+                                  ? const Color(0xFF6E4AFF)
+                                  : const Color(0xFF1F2937),
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(currentLang.flag,
+                            style: const TextStyle(fontSize: 14)),
+                        const SizedBox(width: 4),
+                        Text(
+                          currentLang.code.toUpperCase(),
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(width: 2),
+                        const Icon(Icons.keyboard_arrow_down_rounded,
+                            color: Colors.white, size: 16),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── 2. FILTERS BAR (BRANCH + SPECIALIST + PERIOD) ──
+  Widget _buildFiltersBar() {
+    final availableSpecs = _availableSpecialistsForSelectedBranch;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Branch & Specialist Selectors Row
+        Row(
+          children: [
+            // Branch Dropdown Filter
+            Expanded(
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFE5E7EB)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.02),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    value: _selectedBranchId,
+                    isExpanded: true,
+                    icon: const Icon(Icons.keyboard_arrow_down_rounded,
+                        color: Color(0xFF6E4AFF)),
+                    onChanged: (val) {
+                      if (val != null) {
+                        setState(() {
+                          _selectedBranchId = val;
+                          if (_selectedSpecialistId != 'all') {
+                            final existsInBranch = availableSpecs
+                                .any((s) => s['id'] == _selectedSpecialistId);
+                            if (!existsInBranch) {
+                              _selectedSpecialistId = 'all';
+                            }
+                          }
+                        });
+                      }
+                    },
+                    items: [
+                      DropdownMenuItem<String>(
+                        value: 'all',
+                        child: Row(
+                          children: [
+                            const Icon(Icons.store_rounded,
+                                size: 18, color: Color(0xFF6E4AFF)),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _tr('Բոլոր մասնաճյուղերը', 'All Branches',
+                                    'Все филиалы'),
+                                style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF1F2937)),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      ..._branches.map((b) {
+                        final String bId = (b['id'] ?? '').toString();
+                        final String bNameHy =
+                            (b['name'] ?? 'Մասնաճյուղ').toString();
+                        final String bNameEn =
+                            (b['nameEn'] ?? bNameHy).toString();
+                        final String bNameRu =
+                            (b['nameRu'] ?? bNameHy).toString();
+                        final String displayName =
+                            _tr(bNameHy, bNameEn, bNameRu);
+
+                        return DropdownMenuItem<String>(
+                          value: bId,
+                          child: Row(
+                            children: [
+                              const Icon(Icons.location_on_rounded,
+                                  size: 18, color: Color(0xFF3B82F6)),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  displayName,
+                                  style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF1F2937)),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+
+            // Specialist Dropdown Filter
+            Expanded(
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFE5E7EB)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.02),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    value: _selectedSpecialistId,
+                    isExpanded: true,
+                    icon: const Icon(Icons.keyboard_arrow_down_rounded,
+                        color: Color(0xFF6E4AFF)),
+                    onChanged: (val) {
+                      if (val != null) {
+                        setState(() => _selectedSpecialistId = val);
+                      }
+                    },
+                    items: [
+                      DropdownMenuItem<String>(
+                        value: 'all',
+                        child: Row(
+                          children: [
+                            const Icon(Icons.people_alt_rounded,
+                                size: 18, color: Color(0xFF10B981)),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _tr('Բոլոր մասնագետները', 'All Specialists',
+                                    'Все специалисты'),
+                                style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF1F2937)),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      ...availableSpecs.map((s) {
+                        final String sId = (s['id'] ?? '').toString();
+                        final String sName =
+                            (s['name'] ?? 'Մասնագետ').toString();
+
+                        return DropdownMenuItem<String>(
+                          value: sId,
+                          child: Row(
+                            children: [
+                              const Icon(Icons.content_cut_rounded,
+                                  size: 18, color: Color(0xFFEC4899)),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  sName,
+                                  style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF1F2937)),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+
+        // Period Selector Pills
+        _buildPeriodSelector(),
+      ],
+    );
+  }
+
+  // ── PERIOD SELECTOR ──
+  Widget _buildPeriodSelector() {
+    final periods = [
+      {'key': 'today', 'hy': 'Այսօր', 'en': 'Today', 'ru': 'Сегодня'},
+      {
+        'key': 'week',
+        'hy': 'Այս շաբաթ',
+        'en': 'This Week',
+        'ru': 'На этой неделе'
+      },
+      {
+        'key': 'month',
+        'hy': 'Այս ամիս',
+        'en': 'This Month',
+        'ru': 'В этом месяце'
+      },
+      {
+        'key': '3months',
+        'hy': '3 Ամիս (Ընդհանուր)',
+        'en': '3 Months',
+        'ru': '3 Месяца'
+      },
+    ];
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: periods.map((p) {
+          final isSelected = _selectedPeriod == p['key'];
+          return Padding(
+            padding: const EdgeInsets.only(right: 8.0),
+            child: InkWell(
+              onTap: () => setState(() => _selectedPeriod = p['key']!),
+              borderRadius: BorderRadius.circular(20),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                decoration: BoxDecoration(
+                  color: isSelected ? const Color(0xFF6E4AFF) : Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: isSelected
+                      ? null
+                      : Border.all(color: const Color(0xFFE5E7EB)),
+                  boxShadow: isSelected
+                      ? [
+                          BoxShadow(
+                            color:
+                                const Color(0xFF6E4AFF).withValues(alpha: 0.25),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
+                          ),
+                        ]
+                      : null,
+                ),
+                child: Text(
+                  _tr(p['hy']!, p['en']!, p['ru']!),
+                  style: TextStyle(
+                    color: isSelected ? Colors.white : const Color(0xFF4B5563),
+                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  // ── 3. KPI CARDS GRID (REAL CALCULATED DATA) ──
+  Widget _buildKpiGrid() {
+    final revenueFormatted =
+        '${_totalRevenue.toInt().toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]},')} ֏';
+    final avgPriceFormatted =
+        '${_avgTicketPrice.toInt().toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]},')} ֏';
+    final retentionFormatted = '${_clientRetentionRate.toStringAsFixed(0)}%';
+
+    return GridView.count(
+      crossAxisCount: 2,
+      crossAxisSpacing: 12,
+      mainAxisSpacing: 12,
+      childAspectRatio: 1.1,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      children: [
+        // Revenue Card
+        _buildKpiCard(
+          title: _tr('Եկամուտ (Կանխիկ)', 'Revenue (Cash)', 'Доход (Наличные)'),
+          value: revenueFormatted,
+          subtitle:
+              '${_tr('Միջին չեկ', 'Avg ticket', 'Средний чек')}: $avgPriceFormatted',
+          icon: Icons.payments_rounded,
+          iconColor: const Color(0xFF10B981),
+          badgeText: _tr('Կանխիկ', 'Cash', 'Наличные'),
+          badgeColor: const Color(0xFFD1FAE5),
+          badgeTextColor: const Color(0xFF047857),
+        ),
+        // Occupancy Card
+        _buildKpiCard(
+          title: _tr('Զբաղվածություն', 'Occupancy', 'Занятость'),
+          value: '${_occupancyRate.toStringAsFixed(0)}%',
+          subtitle: _tr('Ծանրաբեռնվածություն', 'Workload', 'Нагрузка'),
+          icon: Icons.pie_chart_rounded,
+          iconColor: const Color(0xFFF59E0B),
+          badgeText: _occupancyRate >= 70 ? 'High' : 'Normal',
+          badgeColor: const Color(0xFFFEF3C7),
+          badgeTextColor: const Color(0xFFB45309),
+        ),
+        // Total Appointments Card
+        _buildKpiCard(
+          title: _tr('Ամրագրումներ', 'Appointments', 'Записи'),
+          value: '$_totalBookingsCount',
+          subtitle:
+              _tr('Ամրագրումների քանակ', 'Total count', 'Количество записей'),
+          icon: Icons.calendar_month_rounded,
+          iconColor: const Color(0xFF6E4AFF),
+          badgeText: _tr('Իրական', 'Real', 'Реальные'),
+          badgeColor: const Color(0xFFEDE9FE),
+          badgeTextColor: const Color(0xFF6D28D9),
+        ),
+        // Client Retention Card
+        _buildKpiCard(
+          title: _tr('Վերադարձելիություն', 'Retention', 'Возвратность'),
+          value: retentionFormatted,
+          subtitle: _tr(
+              'Կրկնվող հաճախորդներ', 'Repeat clients', 'Постоянные клиенты'),
+          icon: Icons.repeat_rounded,
+          iconColor: const Color(0xFF3B82F6),
+          badgeText: _tr('Հաճախորդներ', 'Clients', 'Клиенты'),
+          badgeColor: const Color(0xFFDBEAFE),
+          badgeTextColor: const Color(0xFF1D4ED8),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildKpiCard({
     required String title,
     required String value,
     required String subtitle,
-    required Color subtitleColor,
     required IconData icon,
-    required Color iconBg,
     required Color iconColor,
+    required String badgeText,
+    required Color badgeColor,
+    required Color badgeTextColor,
   }) {
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFF0F0F5)),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFF3F4F6)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
+            color: Colors.black.withValues(alpha: 0.03),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -455,223 +791,103 @@ class _SalonDashboardWidgetState extends State<SalonDashboardWidget> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
+              Container(
+                padding: const EdgeInsets.all(7),
+                decoration: BoxDecoration(
+                  color: iconColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, size: 18, color: iconColor),
+              ),
+              Flexible(
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: badgeColor,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    badgeText,
+                    style: TextStyle(
+                        color: badgeTextColor,
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.bold),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                value,
+                style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF111827)),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 1),
               Text(
                 title,
                 style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF6B7280),
-                ),
-              ),
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: iconBg,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(icon, color: iconColor, size: 20),
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF6B7280)),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              value,
-              style: const TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-                color: Color(0xFF111827),
-                letterSpacing: -0.5,
-              ),
-            ),
-          ),
-          const SizedBox(height: 4),
           Text(
             subtitle,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: subtitleColor,
-            ),
+            style: const TextStyle(fontSize: 9.5, color: Color(0xFF9CA3AF)),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
         ],
       ),
     );
   }
 
-  // ------------------ DESKTOP MIDDLE SECTION ------------------
-  Widget _buildDesktopMiddleSection() {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Left Column (Chart + Today's Bookings)
-        Expanded(
-          flex: 7,
-          child: Column(
-            children: [
-              _buildRevenueChartCard(),
-              const SizedBox(height: 20),
-              _buildTodaysBookingsCard(),
-            ],
-          ),
-        ),
+  // ── 4. REVENUE VISUAL CHART SECTION ──
+  Widget _buildRevenueChartSection() {
+    final weekdayRev = <int, double>{1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0};
+    for (final b in _filteredBookings) {
+      final wd = b.bookingDate.weekday;
+      weekdayRev[wd] = (weekdayRev[wd] ?? 0) + b.price;
+    }
 
-        const SizedBox(width: 20),
+    double maxVal = 1;
+    for (final val in weekdayRev.values) {
+      if (val > maxVal) maxVal = val;
+    }
 
-        // Right Column (Top Performer + Quick Actions)
-        Expanded(
-          flex: 3,
-          child: Column(
-            children: [
-              _buildTopPerformerCard(),
-              const SizedBox(height: 20),
-              _buildQuickActionsCard(),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  // ------------------ MOBILE MIDDLE SECTION ------------------
-  Widget _buildMobileMiddleSection(double width) {
-    return Column(
-      children: [
-        _buildRevenueChartCard(),
-        const SizedBox(height: 16),
-        _buildTodaysBookingsCard(),
-        const SizedBox(height: 16),
-        _buildTopPerformerCard(),
-        const SizedBox(height: 16),
-        _buildQuickActionsCard(),
-      ],
-    );
-  }
-
-  // ------------------ REVENUE CHART CARD ------------------
-  Widget _buildRevenueChartCard() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFF0F0F5)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Revenue Overview',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF111827),
-                ),
-              ),
-              Container(
-                height: 32,
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF9FAFB),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFFE5E7EB)),
-                ),
-                child: DropdownButtonHideUnderline(
-                  child: DropdownButton<String>(
-                    value: _chartPeriod,
-                    icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: Color(0xFF6B7280)),
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF374151)),
-                    onChanged: (val) {
-                      if (val != null) setState(() => _chartPeriod = val);
-                    },
-                    items: _chartPeriodOptions.map((p) => DropdownMenuItem(value: p, child: Text(p))).toList(),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-
-          // Custom Painted Smooth Line Chart
-          SizedBox(
-            height: 220,
-            width: double.infinity,
-            child: CustomPaint(
-              painter: SmoothRevenueChartPainter(),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ------------------ TODAY'S BOOKINGS CARD ------------------
-  Widget _buildTodaysBookingsCard() {
-    final bookings = [
-      {
-        'time': '10:00 AM',
-        'name': 'Anna S.',
-        'avatar': 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150',
-        'service': 'Hair Coloring',
-        'branch': 'Komitas Branch',
-        'status': 'Pending',
-        'statusColor': const Color(0xFFF59E0B),
-        'statusBg': const Color(0xFFFEF3C7),
-      },
-      {
-        'time': '11:30 AM',
-        'name': 'Mariam H.',
-        'avatar': 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
-        'service': 'Manicure',
-        'branch': 'Kentron Branch',
-        'status': 'Confirmed',
-        'statusColor': const Color(0xFF16A34A),
-        'statusBg': const Color(0xFFDCFCE7),
-      },
-      {
-        'time': '01:00 PM',
-        'name': 'Lilit M.',
-        'avatar': 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=150',
-        'service': 'Facial Treatment',
-        'branch': 'Arabkir Branch',
-        'status': 'Confirmed',
-        'statusColor': const Color(0xFF16A34A),
-        'statusBg': const Color(0xFFDCFCE7),
-      },
-      {
-        'time': '02:30 PM',
-        'name': 'Nune A.',
-        'avatar': 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=150',
-        'service': 'Haircut & Styling',
-        'branch': 'Komitas Branch',
-        'status': 'Completed',
-        'statusColor': const Color(0xFF2563EB),
-        'statusBg': const Color(0xFFDBEAFE),
-      },
+    final dayLabels = [
+      {'wd': 1, 'label': _tr('Երկ', 'Mon', 'Пн')},
+      {'wd': 2, 'label': _tr('Երք', 'Tue', 'Вт')},
+      {'wd': 3, 'label': _tr('Չրք', 'Wed', 'Ср')},
+      {'wd': 4, 'label': _tr('Հնգ', 'Thu', 'Чт')},
+      {'wd': 5, 'label': _tr('Ուրբ', 'Fri', 'Пт')},
+      {'wd': 6, 'label': _tr('Շբթ', 'Sat', 'Сб')},
+      {'wd': 7, 'label': _tr('Կիր', 'Sun', 'Вс')},
     ];
 
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFF0F0F5)),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: const Color(0xFFF3F4F6)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
+            color: Colors.black.withValues(alpha: 0.03),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -683,180 +899,130 @@ class _SalonDashboardWidgetState extends State<SalonDashboardWidget> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                "Today's Bookings",
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF111827),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _tr('Եկամտի դինամիկան', 'Revenue Overview',
+                          'Динамика доходов'),
+                      style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF111827)),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      _tr(
+                          'Տվյալներ ըստ շաբաթվա օրերի (Ֆիլտրված)',
+                          'Data by weekday (Filtered)',
+                          'Данные по дням (С фильтром)'),
+                      style: const TextStyle(
+                          fontSize: 12, color: Color(0xFF6B7280)),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
                 ),
               ),
-              TextButton(
-                onPressed: () {},
-                style: TextButton.styleFrom(padding: EdgeInsets.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                child: const Text(
-                  'View Calendar',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF7557FF)),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF3F4F6),
+                  borderRadius: BorderRadius.circular(12),
                 ),
+                child: const Icon(Icons.bar_chart_rounded,
+                    size: 20, color: Color(0xFF6E4AFF)),
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 24),
+          SizedBox(
+            height: 140,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: dayLabels.map((d) {
+                final wd = d['wd'] as int;
+                final rev = weekdayRev[wd] ?? 0.0;
+                final double h =
+                    maxVal == 0 ? 0.05 : (rev / maxVal).clamp(0.05, 1.0);
+                final bool isPeak = rev > 0 && rev == maxVal;
 
-          ListView.separated(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: bookings.length,
-            separatorBuilder: (_, __) => const Divider(height: 20, color: Color(0xFFF3F4F6)),
-            itemBuilder: (ctx, idx) {
-              final b = bookings[idx];
-              return Row(
-                children: [
-                  // Time
-                  SizedBox(
-                    width: 68,
-                    child: Text(
-                      b['time'] as String,
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF374151)),
+                final amountStr = rev >= 1000
+                    ? '${(rev / 1000).toStringAsFixed(0)}k'
+                    : '${rev.toInt()}';
+
+                return Column(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Text(
+                      rev > 0 ? amountStr : '0',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                        color: isPeak
+                            ? const Color(0xFF6E4AFF)
+                            : const Color(0xFF9CA3AF),
+                      ),
                     ),
-                  ),
-
-                  // Avatar
-                  CircleAvatar(
-                    radius: 16,
-                    backgroundImage: NetworkImage(b['avatar'] as String),
-                  ),
-                  const SizedBox(width: 10),
-
-                  // Name & Service & Branch
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          b['name'] as String,
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF111827)),
+                    const SizedBox(height: 6),
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 400),
+                      width: 22,
+                      height: 90 * h,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: isPeak
+                              ? [
+                                  const Color(0xFF6E4AFF),
+                                  const Color(0xFF906CFF)
+                                ]
+                              : [
+                                  const Color(0xFFE5E7EB),
+                                  const Color(0xFFD1D5DB)
+                                ],
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
                         ),
-                        Text(
-                          '${b['service']} • ${b['branch']}',
-                          style: const TextStyle(fontSize: 11, color: Color(0xFF6B7280)),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
+                        borderRadius: BorderRadius.circular(8),
+                      ),
                     ),
-                  ),
-
-                  // Status Badge
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: b['statusBg'] as Color,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      b['status'] as String,
+                    const SizedBox(height: 8),
+                    Text(
+                      d['label'] as String,
                       style: TextStyle(
                         fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: b['statusColor'] as Color,
+                        fontWeight: isPeak ? FontWeight.bold : FontWeight.w500,
+                        color: isPeak
+                            ? const Color(0xFF111827)
+                            : const Color(0xFF6B7280),
                       ),
                     ),
-                  ),
-                ],
-              );
-            },
-          ),
-          const SizedBox(height: 14),
-
-          // Footer link
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: () {},
-              icon: const Text('View all bookings', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF7557FF))),
-              label: const Icon(Icons.arrow_forward_rounded, size: 14, color: Color(0xFF7557FF)),
-              style: TextButton.styleFrom(padding: EdgeInsets.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                  ],
+                );
+              }).toList(),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ------------------ TOP PERFORMER CARD ------------------
-  Widget _buildTopPerformerCard() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFF0F0F5)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: const [
-              Icon(Icons.emoji_events_rounded, color: Color(0xFF7557FF), size: 18),
-              SizedBox(width: 6),
-              Text(
-                'Top Performer',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF111827)),
-              ),
-            ],
           ),
           const SizedBox(height: 16),
-
-          const CircleAvatar(
-            radius: 36,
-            backgroundImage: NetworkImage('https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=200'),
-          ),
-          const SizedBox(height: 12),
-
-          const Text(
-            'Anna Sargsyan',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF111827)),
-          ),
-          const SizedBox(height: 4),
-
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF4EEFF),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Text(
-              'Top Specialist',
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF7557FF)),
-            ),
-          ),
-          const SizedBox(height: 14),
-
+          const Divider(color: Color(0xFFF3F4F6)),
+          const SizedBox(height: 8),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: const [
-              Column(
-                children: [
-                  Text('94 bookings', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF374151))),
-                  SizedBox(height: 2),
-                  Text('Completed', style: TextStyle(fontSize: 10, color: Color(0xFF9CA3AF))),
-                ],
-              ),
-              SizedBox(height: 24, child: VerticalDivider(color: Color(0xFFE5E7EB))),
-              Column(
-                children: [
-                  Text('֏ 780,000 revenue', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF374151))),
-                  SizedBox(height: 2),
-                  Text('Generated', style: TextStyle(fontSize: 10, color: Color(0xFF9CA3AF))),
-                ],
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.payments_outlined,
+                  size: 16, color: Color(0xFF10B981)),
+              const SizedBox(width: 8),
+              Text(
+                _tr(
+                    '💵 100% Կանխիկ / Տեղում վճարում',
+                    '💵 100% Cash / In-person payment',
+                    '💵 100% Наличный расчет'),
+                style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF10B981)),
               ),
             ],
           ),
@@ -865,26 +1031,68 @@ class _SalonDashboardWidgetState extends State<SalonDashboardWidget> {
     );
   }
 
-  // ------------------ QUICK ACTIONS CARD ------------------
-  Widget _buildQuickActionsCard() {
-    final actions = [
-      {'title': 'Add New Specialist', 'icon': Icons.add_rounded},
-      {'title': 'Add New Branch', 'icon': Icons.add_rounded},
-      {'title': 'Add New Service', 'icon': Icons.add_rounded},
-      {'title': 'Create Discount', 'icon': Icons.add_rounded},
-      {'title': 'Manage Resources', 'icon': Icons.add_rounded},
+  // ── 5. OCCUPANCY HEATMAP ──
+  Widget _buildOccupancyHeatmap() {
+    int morningCount = 0;
+    int afternoonCount = 0;
+    int eveningCount = 0;
+
+    for (final b in _filteredBookings) {
+      final hour = b.bookingDate.hour;
+      int slotHour = hour;
+      if (b.timeSlot.isNotEmpty && b.timeSlot.contains(':')) {
+        final parts = b.timeSlot.split(':');
+        final parsed = int.tryParse(parts[0]);
+        if (parsed != null) slotHour = parsed;
+      }
+
+      if (slotHour >= 8 && slotHour < 12) {
+        morningCount++;
+      } else if (slotHour >= 12 && slotHour < 16) {
+        afternoonCount++;
+      } else {
+        eveningCount++;
+      }
+    }
+
+    final total = _totalBookingsCount == 0 ? 1 : _totalBookingsCount;
+    final morningPct =
+        _totalBookingsCount == 0 ? 0 : ((morningCount / total) * 100).round();
+    final afternoonPct =
+        _totalBookingsCount == 0 ? 0 : ((afternoonCount / total) * 100).round();
+    final eveningPct =
+        _totalBookingsCount == 0 ? 0 : ((eveningCount / total) * 100).round();
+
+    final slots = [
+      {
+        'time': '09:00 - 12:00',
+        'label': _tr('Առավոտ', 'Morning', 'Утро'),
+        'pct': morningPct,
+        'icon': Icons.wb_twilight_rounded
+      },
+      {
+        'time': '12:00 - 16:00',
+        'label': _tr('Կեսօր (Պիկ)', 'Afternoon (Peak)', 'День (Пик)'),
+        'pct': afternoonPct,
+        'icon': Icons.wb_sunny_rounded
+      },
+      {
+        'time': '16:00 - 20:00',
+        'label': _tr('Երեկո', 'Evening', 'Вечер'),
+        'pct': eveningPct,
+        'icon': Icons.nightlight_round
+      },
     ];
 
     return Container(
-      width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFF0F0F5)),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: const Color(0xFFF3F4F6)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
+            color: Colors.black.withValues(alpha: 0.03),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -894,49 +1102,123 @@ class _SalonDashboardWidgetState extends State<SalonDashboardWidget> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            children: const [
-              Icon(Icons.bolt_rounded, color: Color(0xFF7557FF), size: 18),
-              SizedBox(width: 6),
-              Text(
-                'Quick Actions',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF111827)),
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _tr('Զբաղվածություն ըստ ժամերի', 'Workload & Time Slots',
+                          'Занятость по часам'),
+                      style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF111827)),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      _tr('Ամրագրումների բաշխումն ըստ ժամային միջակայքերի',
+                          'Booking time distribution', 'Распределение записей'),
+                      style: const TextStyle(
+                          fontSize: 12, color: Color(0xFF6B7280)),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF3C7),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.access_time_filled_rounded,
+                        size: 14, color: Color(0xFFD97706)),
+                    const SizedBox(width: 4),
+                    Text(
+                      '${_occupancyRate.toStringAsFixed(0)}% Occupied',
+                      style: const TextStyle(
+                          color: Color(0xFFB45309),
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
-
-          ...actions.map((act) {
+          const SizedBox(height: 18),
+          ...slots.map((s) {
+            final int pct = s['pct'] as int;
+            final bool isMax = pct > 0 &&
+                pct ==
+                    [morningPct, afternoonPct, eveningPct]
+                        .reduce((a, b) => a > b ? a : b);
             return Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: InkWell(
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('${act['title']} action triggered'),
-                      duration: const Duration(seconds: 2),
-                    ),
-                  );
-                },
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                  decoration: BoxDecoration(
-                    color: Color(0xFFF4EEFF).withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Color(0xFF7557FF).withValues(alpha: 0.15)),
-                  ),
-                  child: Row(
+              padding: const EdgeInsets.only(bottom: 14.0),
+              child: Column(
+                children: [
+                  Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        act['title'] as String,
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF5A3AE0)),
+                      Row(
+                        children: [
+                          Icon(s['icon'] as IconData,
+                              size: 16,
+                              color: isMax
+                                  ? const Color(0xFFF59E0B)
+                                  : const Color(0xFF6B7280)),
+                          const SizedBox(width: 8),
+                          Text(
+                            s['time'] as String,
+                            style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF111827)),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            '(${s['label']})',
+                            style: const TextStyle(
+                                fontSize: 11, color: Color(0xFF6B7280)),
+                          ),
+                        ],
                       ),
-                      Icon(act['icon'] as IconData, size: 16, color: const Color(0xFF7557FF)),
+                      Text(
+                        '$pct%',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: isMax
+                              ? const Color(0xFFD97706)
+                              : const Color(0xFF4B5563),
+                        ),
+                      ),
                     ],
                   ),
-                ),
+                  const SizedBox(height: 6),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: LinearProgressIndicator(
+                      value: pct == 0 ? 0.02 : pct / 100.0,
+                      minHeight: 8,
+                      backgroundColor: const Color(0xFFF3F4F6),
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        isMax
+                            ? const Color(0xFFF59E0B)
+                            : const Color(0xFF6E4AFF),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             );
           }),
@@ -945,18 +1227,53 @@ class _SalonDashboardWidgetState extends State<SalonDashboardWidget> {
     );
   }
 
-  // ------------------ BRANCH PERFORMANCE TABLE ------------------
-  Widget _buildBranchPerformanceSection(double screenWidth) {
+  // ── 6. TOP REQUESTED SERVICES ──
+  Widget _buildTopServicesSection() {
+    final serviceStats = <String, Map<String, dynamic>>{};
+    for (final b in _filteredBookings) {
+      final sName = b.serviceName.isEmpty
+          ? _tr('Ծառայություն', 'Service', 'Услуга')
+          : b.serviceName;
+
+      if (_activeServiceNames.isNotEmpty) {
+        final sNameLower = sName.trim().toLowerCase();
+        final isMatchingActive = _activeServiceNames.any((active) =>
+            active == sNameLower ||
+            AppDictionary.translate(active, 'hy').toLowerCase() ==
+                AppDictionary.translate(sNameLower, 'hy').toLowerCase());
+        if (!isMatchingActive) continue;
+      }
+
+      if (!serviceStats.containsKey(sName)) {
+        serviceStats[sName] = {'name': sName, 'count': 0, 'revenue': 0.0};
+      }
+      serviceStats[sName]!['count'] =
+          (serviceStats[sName]!['count'] as int) + 1;
+      serviceStats[sName]!['revenue'] =
+          (serviceStats[sName]!['revenue'] as double) + b.price;
+    }
+
+    final sortedServices = serviceStats.values.toList()
+      ..sort((a, b) => (b['count'] as int).compareTo(a['count'] as int));
+
+    final medals = ['🥇', '🥈', '🥉', '4', '5'];
+    final colors = [
+      const Color(0xFFEC4899),
+      const Color(0xFF6E4AFF),
+      const Color(0xFF10B981),
+      const Color(0xFFF59E0B),
+      const Color(0xFF3B82F6)
+    ];
+
     return Container(
-      width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFF0F0F5)),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: const Color(0xFFF3F4F6)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
+            color: Colors.black.withValues(alpha: 0.03),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -965,306 +1282,479 @@ class _SalonDashboardWidgetState extends State<SalonDashboardWidget> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Branch Performance',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF111827),
-            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _tr('Ամենապահանջված ծառայություններ',
+                          'Top Requested Services', 'Самые популярные услуги'),
+                      style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF111827)),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      _tr(
+                          'Հիմնված ընտրված ֆիլտրի ամրագրումների վրա',
+                          'Based on filtered bookings',
+                          'На основе фильтрованных записей'),
+                      style: const TextStyle(
+                          fontSize: 12, color: Color(0xFF6B7280)),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Icon(Icons.workspace_premium_rounded,
+                  color: Color(0xFFF59E0B), size: 24),
+            ],
           ),
           const SizedBox(height: 18),
+          if (sortedServices.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 20),
+              child: Center(
+                child: Column(
+                  children: [
+                    const Icon(Icons.design_services_outlined,
+                        size: 40, color: Color(0xFFD1D5DB)),
+                    const SizedBox(height: 8),
+                    Text(
+                      _tr(
+                          'Այս ֆիլտրով ամրագրված ծառայություններ չկան',
+                          'No services booked for this filter',
+                          'Нет записей для этого фильтра'),
+                      style: const TextStyle(
+                          color: Color(0xFF9CA3AF), fontSize: 12),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else
+            ...sortedServices.take(5).toList().asMap().entries.map((entry) {
+              final idx = entry.key;
+              final serv = entry.value;
+              final String name = serv['name'] as String;
+              final int count = serv['count'] as int;
+              final double rev = serv['revenue'] as double;
+              final double pct = _totalRevenue == 0
+                  ? 0.0
+                  : (rev / _totalRevenue).clamp(0.05, 1.0);
+              final rank = idx < medals.length ? medals[idx] : '${idx + 1}';
+              final color = colors[idx % colors.length];
 
-          // Scrollable table for small screens
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minWidth: screenWidth < 800 ? 700 : screenWidth - 80),
-              child: DataTable(
-                columnSpacing: 24,
-                horizontalMargin: 0,
-                headingRowHeight: 40,
-                dataRowMinHeight: 64,
-                dataRowMaxHeight: 64,
-                headingRowColor: WidgetStateProperty.all(Colors.transparent),
-                columns: const [
-                  DataColumn(label: Text('Branch', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF6B7280)))),
-                  DataColumn(label: Text('Revenue', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF6B7280)))),
-                  DataColumn(label: Text('Bookings', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF6B7280)))),
-                  DataColumn(label: Text('Specialists', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF6B7280)))),
-                  DataColumn(label: Text('Services', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF6B7280)))),
-                  DataColumn(label: Text('Status', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF6B7280)))),
-                  DataColumn(label: Text('Action', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF6B7280)))),
-                ],
-                rows: _branchesData.map((b) {
-                  return DataRow(
-                    cells: [
-                      // Branch Name & Address
-                      DataCell(
-                        Row(
-                          children: [
-                            Container(
-                              width: 38,
-                              height: 38,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(8),
-                                image: const DecorationImage(
-                                  image: NetworkImage('https://images.unsplash.com/photo-1560066984-138dadb4c035?w=150'),
-                                  fit: BoxFit.cover,
-                                ),
+              final revFormatted =
+                  '${rev.toInt().toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]},')} ֏';
+
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 14.0),
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFAFAFC),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          Text(
+                            rank,
+                            style: const TextStyle(
+                                fontSize: 16, fontWeight: FontWeight.bold),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              _getDisplayServiceName(name),
+                              style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF1F2937)),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                revFormatted,
+                                style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold,
+                                    color: color),
                               ),
-                            ),
-                            const SizedBox(width: 12),
-                            Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  b['name'] as String,
-                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF111827)),
-                                ),
-                                Text(
-                                  b['address'] as String,
-                                  style: const TextStyle(fontSize: 11, color: Color(0xFF6B7280)),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      // Revenue
-                      DataCell(
-                        Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              b['revenue'] as String,
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF111827)),
-                            ),
-                            Text(
-                              b['revenueGrowth'] as String,
-                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF16A34A)),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      // Bookings
-                      DataCell(
-                        Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              b['bookings'] as String,
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF111827)),
-                            ),
-                            Text(
-                              b['completionRate'] as String,
-                              style: const TextStyle(fontSize: 11, color: Color(0xFF6B7280)),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      // Specialists
-                      DataCell(
-                        Text(
-                          b['specialists'] as String,
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF374151)),
-                        ),
-                      ),
-
-                      // Services
-                      DataCell(
-                        Text(
-                          b['services'] as String,
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF374151)),
-                        ),
-                      ),
-
-                      // Status
-                      DataCell(
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFDCFCE7),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            b['status'] as String,
-                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF16A34A)),
-                          ),
-                        ),
-                      ),
-
-                      // Action Button
-                      DataCell(
-                        OutlinedButton(
-                          onPressed: () {
-                            final model = b['model'] as SalonModel?;
-                            final salonMap = model != null
-                                ? (model.rawJson.isNotEmpty
-                                    ? model.rawJson
-                                    : {
-                                        'id': model.id,
-                                        'name': model.name,
-                                        'address': model.address,
-                                        'phone': model.phone,
-                                        'email': model.email,
-                                        'logoUrl': model.logoUrl,
-                                        'rating': model.rating,
-                                        'reviewCount': model.reviewCount,
-                                      })
-                                : b;
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => SalonDetailsPage(salon: salonMap),
+                              Text(
+                                '$count ${_tr('ամրագրում', 'bookings', 'записей')}',
+                                style: const TextStyle(
+                                    fontSize: 10, color: Color(0xFF6B7280)),
                               ),
-                            );
-                          },
-                          style: OutlinedButton.styleFrom(
-                            side: const BorderSide(color: Color(0xFF7557FF)),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ],
                           ),
-                          child: const Text(
-                            'Manage',
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF7557FF)),
-                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: LinearProgressIndicator(
+                          value: pct,
+                          minHeight: 6,
+                          backgroundColor: const Color(0xFFE5E7EB),
+                          valueColor: AlwaysStoppedAnimation<Color>(color),
                         ),
                       ),
                     ],
-                  );
-                }).toList(),
+                  ),
+                ),
+              );
+            }),
+        ],
+      ),
+    );
+  }
+
+  // ── 7. TOP REGULAR CLIENTS ──
+  Widget _buildTopClientsSection() {
+    final clientStats = <String, Map<String, dynamic>>{};
+    for (final b in _filteredBookings) {
+      final key = b.userEmail.isNotEmpty ? b.userEmail : b.userId;
+      if (key.isEmpty) continue;
+
+      if (!clientStats.containsKey(key)) {
+        String displayName =
+            key.contains('@') ? key.split('@').first : 'Հաճախորդ';
+        if (displayName.length > 1) {
+          displayName =
+              '${displayName[0].toUpperCase()}${displayName.substring(1)}';
+        }
+        clientStats[key] = {
+          'email': b.userEmail,
+          'name': displayName,
+          'visits': 0,
+          'spent': 0.0,
+          'lastDate': b.bookingDate,
+        };
+      }
+      clientStats[key]!['visits'] = (clientStats[key]!['visits'] as int) + 1;
+      clientStats[key]!['spent'] =
+          (clientStats[key]!['spent'] as double) + b.price;
+      if ((b.bookingDate).isAfter(clientStats[key]!['lastDate'] as DateTime)) {
+        clientStats[key]!['lastDate'] = b.bookingDate;
+      }
+    }
+
+    final sortedClients = clientStats.values.toList()
+      ..sort((a, b) => (b['visits'] as int).compareTo(a['visits'] as int));
+
+    final avatarColors = [
+      const Color(0xFF6E4AFF),
+      const Color(0xFFEC4899),
+      const Color(0xFF10B981),
+      const Color(0xFFF59E0B)
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: const Color(0xFFF3F4F6)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _tr('Ամենաշատ եկող հաճախորդներ', 'Top Regular Clients',
+                          'Постоянные клиенты'),
+                      style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF111827)),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      _tr(
+                          'Ընտրված ֆիլտրի հաճախորդների վիճակագրություն',
+                          'Filtered client statistics',
+                          'Статистика клиентов с фильтром'),
+                      style: const TextStyle(
+                          fontSize: 12, color: Color(0xFF6B7280)),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
               ),
-            ),
+              const SizedBox(width: 8),
+              const Icon(Icons.stars_rounded,
+                  color: Color(0xFF6E4AFF), size: 24),
+            ],
+          ),
+          const SizedBox(height: 16),
+          if (sortedClients.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 20),
+              child: Center(
+                child: Column(
+                  children: [
+                    const Icon(Icons.people_outline_rounded,
+                        size: 40, color: Color(0xFFD1D5DB)),
+                    const SizedBox(height: 8),
+                    Text(
+                      _tr(
+                          'Այս ֆիլտրով հաճախորդներ չկան',
+                          'No client data for this filter',
+                          'Нет данных о клиентах'),
+                      style: const TextStyle(
+                          color: Color(0xFF9CA3AF), fontSize: 12),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else
+            ...sortedClients.take(5).toList().asMap().entries.map((entry) {
+              final idx = entry.key;
+              final c = entry.value;
+              final String name = c['name'] as String;
+              final int visits = c['visits'] as int;
+              final double spent = c['spent'] as double;
+              final DateTime lastDate = c['lastDate'] as DateTime;
+              final color = avatarColors[idx % avatarColors.length];
+
+              final initials = name.length >= 2
+                  ? name.substring(0, 2).toUpperCase()
+                  : name.toUpperCase();
+              final spentFormatted =
+                  '${spent.toInt().toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]},')} ֏';
+              final dateFormatted =
+                  '${lastDate.day}/${lastDate.month}/${lastDate.year}';
+
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12.0),
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFAFAFC),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 20,
+                        backgroundColor: color.withValues(alpha: 0.15),
+                        child: Text(
+                          initials,
+                          style: TextStyle(
+                            color: color,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              name,
+                              style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF1F2937)),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '$visits ${_tr('այցելություն', 'visits', 'визитов')} • ${_tr('Վերջինը', 'Last', 'Posl')}: $dateFormatted',
+                              style: const TextStyle(
+                                  fontSize: 11, color: Color(0xFF6B7280)),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            spentFormatted,
+                            style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF10B981)),
+                          ),
+                          const SizedBox(height: 2),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFEF3C7),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              visits >= 3 ? 'Regular' : 'Client',
+                              style: const TextStyle(
+                                  color: Color(0xFFB45309),
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+        ],
+      ),
+    );
+  }
+
+  // ── 8. INSIGHTS & RECOMMENDATIONS ──
+  Widget _buildAdditionalInsightsSection() {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF1E2337), Color(0xFF2A2E45)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.15),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.lightbulb_rounded,
+                  color: Color(0xFFF59E0B), size: 22),
+              const SizedBox(width: 8),
+              Text(
+                _tr('Վերլուծություն և Խորհուրդներ',
+                    'Insights & Recommendations', 'Анализ и рекомендация'),
+                style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          _buildInsightRow(
+            icon: Icons.store_rounded,
+            iconColor: const Color(0xFF3B82F6),
+            title: _tr(
+                'Մասնաճյուղերի և մասնագետների ֆիլտրում',
+                'Branch & Specialist Filtering',
+                'Фильтрация филиалов и мастеров'),
+            desc: _tr(
+                'Ընտրեք կոնկրետ մասնաճյուղ կամ մասնագետ՝ արդյունքները առանձին վերլուծելու համար:',
+                'Select a branch or specialist to analyze performance individually.',
+                'Выберите филиал или мастера для детального анализа.'),
+          ),
+          const SizedBox(height: 12),
+          _buildInsightRow(
+            icon: Icons.history_rounded,
+            iconColor: const Color(0xFF10B981),
+            title: _tr('3 ամսվա ռոտացիայի պահպանում',
+                '3-month history retained', 'Хранение за 3 месяца'),
+            desc: _tr(
+                'Տվյալները ինքնաշխատ պահպանվում են վերջին 90 օրերի համար',
+                'Bookings and statistics are stored for 90 rolling days.',
+                'Данные хранятся за последние 90 дней.'),
+          ),
+          const SizedBox(height: 12),
+          _buildInsightRow(
+            icon: Icons.trending_up_rounded,
+            iconColor: const Color(0xFF6E4AFF),
+            title: _tr('Ծանրաբեռնվածության օպտիմալացում',
+                'Workload Optimization', 'Оптимизация нагрузки'),
+            desc: _tr(
+                'Ավելացրեք ազատ տեղեր պիկ ժամերին սրահի եկամուտը մեծացնելու համար',
+                'Add slots during peak hours to maximize salon earnings.',
+                'Добавьте места в пиковые часы для роста дохода.'),
           ),
         ],
       ),
     );
   }
-}
 
-// =------------------ CUSTOM REVENUE SMOOTH LINE CHART PAINTER =------------------
-class SmoothRevenueChartPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final width = size.width;
-    final height = size.height;
-
-    final gridPaint = Paint()
-      ..color = const Color(0xFFF3F4F6)
-      ..strokeWidth = 1;
-
-    // Draw horizontal grid lines (1M, 2M, 3M, 4M, 5M)
-    final yLabels = ['5M', '4M', '3M', '2M', '1M'];
-    final textPainter = TextPainter(textDirection: TextDirection.ltr);
-
-    for (int i = 0; i < 5; i++) {
-      final y = (height - 30) * (i / 4);
-      canvas.drawLine(Offset(35, y), Offset(width, y), gridPaint);
-
-      textPainter.text = TextSpan(
-        text: yLabels[i],
-        style: const TextStyle(fontSize: 10, color: Color(0xFF9CA3AF), fontWeight: FontWeight.w500),
-      );
-      textPainter.layout();
-      textPainter.paint(canvas, Offset(0, y - 6));
-    }
-
-    // X-axis labels
-    final xLabels = ['May 12', 'May 13', 'May 14', 'May 15', 'May 16', 'May 17', 'May 18'];
-    final chartWidth = width - 40;
-    final stepX = chartWidth / (xLabels.length - 1);
-
-    for (int i = 0; i < xLabels.length; i++) {
-      final x = 40 + (i * stepX);
-      textPainter.text = TextSpan(
-        text: xLabels[i],
-        style: const TextStyle(fontSize: 10, color: Color(0xFF9CA3AF), fontWeight: FontWeight.w500),
-      );
-      textPainter.layout();
-      textPainter.paint(canvas, Offset(x - (textPainter.width / 2), height - 15));
-    }
-
-    // Points normalized to chart (0..1)
-    final points = [
-      const Offset(0.0, 0.65), // May 12: ~2.2M
-      const Offset(0.166, 0.55), // May 13: ~2.8M
-      const Offset(0.333, 0.45), // May 14: ~3.4M
-      const Offset(0.50, 0.52), // May 15: ~3.0M
-      const Offset(0.666, 0.20), // May 16: ~4.4M
-      const Offset(0.833, 0.30), // May 17: ~3.9M
-      const Offset(1.0, 0.22), // May 18: ~4.3M
-    ];
-
-    // Compute pixel points
-    final chartHeight = height - 30;
-    final pixelPoints = points.map((p) {
-      return Offset(40 + (p.dx * chartWidth), p.dy * chartHeight);
-    }).toList();
-
-    // Create Smooth Bezier Path
-    final path = Path();
-    final fillPath = Path();
-
-    path.moveTo(pixelPoints.first.dx, pixelPoints.first.dy);
-    fillPath.moveTo(pixelPoints.first.dx, chartHeight);
-    fillPath.lineTo(pixelPoints.first.dx, pixelPoints.first.dy);
-
-    for (int i = 0; i < pixelPoints.length - 1; i++) {
-      final p1 = pixelPoints[i];
-      final p2 = pixelPoints[i + 1];
-      final controlPoint1 = Offset(p1.dx + (p2.dx - p1.dx) / 2, p1.dy);
-      final controlPoint2 = Offset(p1.dx + (p2.dx - p1.dx) / 2, p2.dy);
-
-      path.cubicTo(controlPoint1.dx, controlPoint1.dy, controlPoint2.dx, controlPoint2.dy, p2.dx, p2.dy);
-      fillPath.cubicTo(controlPoint1.dx, controlPoint1.dy, controlPoint2.dx, controlPoint2.dy, p2.dx, p2.dy);
-    }
-
-    fillPath.lineTo(pixelPoints.last.dx, chartHeight);
-    fillPath.close();
-
-    // Fill Gradient
-    final fillGradient = LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: [
-        Color(0xFF7557FF).withValues(alpha: 0.25),
-        Color(0xFF7557FF).withValues(alpha: 0.0),
+  Widget _buildInsightRow(
+      {required IconData icon,
+      required Color iconColor,
+      required String title,
+      required String desc}) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: iconColor.withValues(alpha: 0.2),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, size: 16, color: iconColor),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                desc,
+                style: const TextStyle(
+                    fontSize: 11, color: Colors.white70, height: 1.3),
+              ),
+            ],
+          ),
+        ),
       ],
     );
-    final fillPaint = Paint()
-      ..shader = fillGradient.createShader(Rect.fromLTRB(40, 0, width, chartHeight))
-      ..style = PaintingStyle.fill;
-
-    canvas.drawPath(fillPath, fillPaint);
-
-    // Line Paint
-    final linePaint = Paint()
-      ..color = const Color(0xFF7557FF)
-      ..strokeWidth = 3
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-
-    canvas.drawPath(path, linePaint);
-
-    // Draw Data Dots
-    final dotOuterPaint = Paint()..color = const Color(0xFF7557FF);
-    final dotInnerPaint = Paint()..color = Colors.white;
-
-    for (final pt in pixelPoints) {
-      canvas.drawCircle(pt, 5, dotOuterPaint);
-      canvas.drawCircle(pt, 2.5, dotInnerPaint);
-    }
   }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
 }

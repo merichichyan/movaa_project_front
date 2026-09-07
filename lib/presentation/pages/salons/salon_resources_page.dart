@@ -795,7 +795,8 @@ class _SalonResourcesPageState extends State<SalonResourcesPage> with SingleTick
 
   Widget _buildResourceCard(dynamic item) {
     final id = (item['id'] ?? item['Id'] ?? '').toString();
-    final name = (item['name'] ?? item['Name'] ?? '—').toString();
+    final rawName = (item['name'] ?? item['Name'] ?? '—').toString();
+    final name = AppDictionary.translate(rawName, _currentLang);
     final qty = item['quantity'] ?? item['Quantity'] ?? 1;
     final desc = (item['description'] ?? item['Description'] ?? '').toString();
     final isActive = item['isActive'] == true || item['IsActive'] == true;
