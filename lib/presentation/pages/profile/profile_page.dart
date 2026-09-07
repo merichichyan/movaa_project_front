@@ -217,7 +217,7 @@ class _ProfilePageState extends State<ProfilePage> {
             }
 
             if (match != null) {
-              if (jobTitle == null) jobTitle = match.jobTitle;
+              jobTitle ??= match.jobTitle;
               if (expYears == 0) expYears = match.experienceYears;
               if (bio == null || bio.isEmpty) bio = match.bio;
               if (workingHours == null || workingHours.isEmpty) workingHours = match.workingHours;
@@ -527,7 +527,7 @@ class _ProfilePageState extends State<ProfilePage> {
                           // Clear favorites from local storage
                           await FavoritesService.instance.clearFavorites(userId);
                           await AuthTokenService.clearSession();
-                          if (mounted) {
+                          if (context.mounted) {
                             Navigator.pushAndRemoveUntil(
                               context,
                               MaterialPageRoute(builder: (_) => const LoginPage()),
@@ -707,7 +707,7 @@ class _ProfilePageState extends State<ProfilePage> {
                                           setState(() => _socialLinks.removeWhere((l) => l.id == link.id));
                                           setSheet(() {});
                                         } catch (_) {
-                                          if (mounted) {
+                                          if (context.mounted) {
                                             ScaffoldMessenger.of(context).showSnackBar(
                                               SnackBar(content: Text(_tr('Սխալ. Կրկին փորձեք', 'Error. Try again', 'Ошибка. Попробуйте снова'))),
                                             );
@@ -876,7 +876,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         }
                       } catch (e) {
                         setSheet(() => isSubmitting = false);
-                        if (mounted) {
+                        if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(content: Text(_tr('Սխալ. Ստուգեք հղումը', 'Error. Check the URL', 'Ошибка. Проверьте URL'))),
                           );
@@ -1059,7 +1059,7 @@ class _ProfilePageState extends State<ProfilePage> {
                                   },
                                 );
 
-                                if (mounted) {
+                                if (context.mounted) {
                                   Navigator.pop(ctx);
                                   setState(() {
                                     _hasPendingPhoneRequest = true;
@@ -1084,7 +1084,7 @@ class _ProfilePageState extends State<ProfilePage> {
                                 if (e is DioException && e.response?.data != null && e.response?.data['message'] != null) {
                                   errMsg = e.response?.data['message'];
                                 }
-                                if (mounted) {
+                                if (context.mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
                                       content: Text(errMsg),
@@ -1296,7 +1296,7 @@ class _ProfilePageState extends State<ProfilePage> {
                                   },
                                 );
 
-                                if (mounted) {
+                                if (context.mounted) {
                                   Navigator.pop(ctx);
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
@@ -1311,7 +1311,7 @@ class _ProfilePageState extends State<ProfilePage> {
                                 if (e is DioException && e.response?.data != null && e.response?.data['message'] != null) {
                                   errMsg = e.response?.data['message'];
                                 }
-                                if (mounted) {
+                                if (context.mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
                                       content: Text(errMsg),
@@ -1366,8 +1366,8 @@ class _ProfilePageState extends State<ProfilePage> {
     Color? textColor,
     Color? chevronColor,
   }) {
-    final defaultBg = AppColors.primaryLight;
-    final defaultIcon = AppColors.primary;
+    const defaultBg = AppColors.primaryLight;
+    const defaultIcon = AppColors.primary;
 
     return Material(
       color: Colors.transparent,

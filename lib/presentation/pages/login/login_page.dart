@@ -204,7 +204,7 @@ class _LoginPageContentState extends State<_LoginPageContent> {
       },
       builder: (context, state) {
         final isLoading = state is LoginPageLoading;
-        String _t(String key) => l10n.get(key);
+        String t(String key) => l10n.get(key);
 
         return Scaffold(
           backgroundColor: colorScheme.surface,
@@ -476,7 +476,7 @@ class _LoginPageContentState extends State<_LoginPageContent> {
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 16),
                             child: Text(
-                              _t('or'),
+                              t('or'),
                               style: TextStyle(
                                 fontSize: 13,
                                 color: colorScheme.onSurfaceVariant,

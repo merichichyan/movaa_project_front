@@ -394,8 +394,9 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
           (sp['branchName'] ?? sp['BranchName'] ?? '').toString().toLowerCase();
 
       if (bId.isNotEmpty && bId == _selectedBranchFilter) return true;
-      if (bName.isNotEmpty && bName == _selectedBranchFilter.toLowerCase())
+      if (bName.isNotEmpty && bName == _selectedBranchFilter.toLowerCase()) {
         return true;
+      }
       if (specIds.contains(spId)) return true;
 
       return false;
@@ -2172,8 +2173,8 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
                                       if (ctx.mounted) Navigator.pop(ctx);
                                       await _loadBookingsData();
 
-                                      if (mounted) {
-                                        ScaffoldMessenger.of(context).showSnackBar(
+                                      if (ctx.mounted) {
+                                        ScaffoldMessenger.of(ctx).showSnackBar(
                                           SnackBar(
                                             content: Text(isEditing
                                                 ? _tr('Ամրագրումը հաջողությամբ փոփոխվեց', 'Booking updated successfully', 'Запись обновлена')

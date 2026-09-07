@@ -10,13 +10,13 @@ class SalonStaffCard extends StatelessWidget {
   final VoidCallback onBookTap;
 
   const SalonStaffCard({
-    Key? key,
+    super.key,
     required this.name,
     required this.jobTitle,
     this.avatarUrl,
     required this.buttonText,
     required this.onBookTap,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {

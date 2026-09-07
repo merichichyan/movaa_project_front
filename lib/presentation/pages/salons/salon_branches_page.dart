@@ -18,9 +18,9 @@ class _SalonBranchesPageState extends State<SalonBranchesPage> {
 
   bool _isLoading = true;
   String _salonName = 'Արևիկ գեղեցկության սրահ';
-  String _defaultInstagram = '@arevik.beauty.salon';
-  String _defaultFacebook = 'fb.com/arevik.beauty.salon';
-  String _defaultWorkingHours = '09:00 - 20:00';
+  final String _defaultInstagram = '@arevik.beauty.salon';
+  final String _defaultFacebook = 'fb.com/arevik.beauty.salon';
+  final String _defaultWorkingHours = '09:00 - 20:00';
 
   final _contextService = sl<SalonContextService>();
 

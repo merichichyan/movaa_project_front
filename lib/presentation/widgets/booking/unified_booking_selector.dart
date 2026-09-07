@@ -324,7 +324,7 @@ class _UnifiedBookingSelectorWidgetState
 
             return ChoiceChip(
               label: Text(
-                '$name (${dur}ր • ${pr.toInt()}֏)',
+                '$name ($durր • ${pr.toInt()}֏)',
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight:

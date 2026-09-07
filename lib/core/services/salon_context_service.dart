@@ -114,30 +114,7 @@ class SalonContextService extends ChangeNotifier {
         options = Options(headers: {'Authorization': 'Bearer $token'});
       }
 
-      // Try unified context endpoint first
-      if (_salonId.isNotEmpty) {
-        try {
-          final res = await dioClient.get('/organizations/$_salonId/context', options: options);
-          if (res.statusCode == 200 && res.data is Map) {
-            _parseAndPopulateContext(Map<String, dynamic>.from(res.data));
-            await _saveToLocalCache();
-            _isLoading = false;
-            notifyListeners();
-            return;
-          }
-        } catch (_) {}
 
-        try {
-          final res = await dioClient.get('/salons/$_salonId/context', options: options);
-          if (res.statusCode == 200 && res.data is Map) {
-            _parseAndPopulateContext(Map<String, dynamic>.from(res.data));
-            await _saveToLocalCache();
-            _isLoading = false;
-            notifyListeners();
-            return;
-          }
-        } catch (_) {}
-      }
 
       // Fallback 1: Fetch branches & specialists separately
       List<Map<String, dynamic>> fetchedBranches = [];
@@ -224,21 +201,6 @@ class SalonContextService extends ChangeNotifier {
     }
   }
 
-  void _parseAndPopulateContext(Map<String, dynamic> data) {
-    if (data['salon'] is Map) {
-      final s = Map<String, dynamic>.from(data['salon']);
-      _salonId = (s['id'] ?? s['organizationId'] ?? _salonId).toString();
-      _salonName = (s['name'] ?? _salonName).toString();
-    }
-
-    if (data['branches'] is List) {
-      _branches = List<Map<String, dynamic>>.from(data['branches']);
-    }
-
-    if (data['specialists'] is List) {
-      _specialists = _filterSpecialists(data['specialists'] as List);
-    }
-  }
 
   List<Map<String, dynamic>> _filterSpecialists(List<dynamic> rawList) {
     final list = rawList.map((e) => Map<String, dynamic>.from(e as Map)).toList();

@@ -190,17 +190,37 @@ class _SalonMainLayoutState extends State<SalonMainLayout> {
         }
 
         // Mobile / Tablet Drawer Layout (360px to 1023px)
+        int currentBottomNavIndex = 0;
+        if (_selectedIndex == 1) {
+          currentBottomNavIndex = 1;
+        } else if (_selectedIndex == 2) {
+          currentBottomNavIndex = 2;
+        } else if (_selectedIndex == 3) {
+          currentBottomNavIndex = 3;
+        } else if (_selectedIndex == 7) {
+          currentBottomNavIndex = 4;
+        }
+
         return Scaffold(
           key: _scaffoldKey,
           backgroundColor: const Color(0xFFF8F9FD),
           appBar: AppBar(
             backgroundColor: Colors.white,
-            elevation: 0,
+            elevation: 0.5,
             leading: IconButton(
-              icon: const Icon(Icons.menu_rounded, color: AppColors.textPrimary, size: 24),
+              icon: const Icon(Icons.menu_rounded, color: AppColors.textPrimary, size: 26),
+              tooltip: 'Մենյու',
               onPressed: () {
                 _scaffoldKey.currentState?.openDrawer();
               },
+            ),
+            title: const Text(
+              'Սրահի Էջ',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: AppColors.textPrimary,
+              ),
             ),
           ),
           drawer: Drawer(
@@ -214,6 +234,34 @@ class _SalonMainLayoutState extends State<SalonMainLayout> {
           ),
           body: SafeArea(
             child: _buildSectionContent(),
+          ),
+          bottomNavigationBar: BottomNavigationBar(
+            currentIndex: currentBottomNavIndex,
+            onTap: (index) {
+              int targetIndex = 0;
+              if (index == 1) {
+                targetIndex = 1;
+              } else if (index == 2) {
+                targetIndex = 2;
+              } else if (index == 3) {
+                targetIndex = 3;
+              } else if (index == 4) {
+                targetIndex = 7;
+              }
+              setState(() {
+                _selectedIndex = targetIndex;
+              });
+            },
+            selectedItemColor: const Color(0xFF6E4AFF),
+            unselectedItemColor: Colors.grey,
+            type: BottomNavigationBarType.fixed,
+            items: const [
+              BottomNavigationBarItem(icon: Icon(Icons.grid_view_rounded), label: 'Գլխավոր'),
+              BottomNavigationBarItem(icon: Icon(Icons.calendar_month_rounded), label: 'Ամրագրումներ'),
+              BottomNavigationBarItem(icon: Icon(Icons.people_alt_rounded), label: 'Աշխատակազմ'),
+              BottomNavigationBarItem(icon: Icon(Icons.location_on_rounded), label: 'Մասնաճյուղեր'),
+              BottomNavigationBarItem(icon: Icon(Icons.person_outline_rounded), label: 'Պրոֆիլ'),
+            ],
           ),
         );
       },

@@ -841,10 +841,10 @@ class _SpecialistServicesPageState extends State<SpecialistServicesPage> with Si
                     }
                   },
                   itemBuilder: (context) => [
-                    PopupMenuItem(
+                    const PopupMenuItem(
                       value: 'edit',
                       child: Row(
-                        children: const [
+                        children: [
                           Icon(Icons.edit_outlined, size: 18, color: AppColors.primary),
                           SizedBox(width: 10),
                           Text('Փոփոխել', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
@@ -868,10 +868,10 @@ class _SpecialistServicesPageState extends State<SpecialistServicesPage> with Si
                         ],
                       ),
                     ),
-                    PopupMenuItem(
+                    const PopupMenuItem(
                       value: 'delete',
                       child: Row(
-                        children: const [
+                        children: [
                           Icon(Icons.delete_outline_rounded, size: 18, color: Colors.red),
                           SizedBox(width: 10),
                           Text('Ջնջել', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.red)),

@@ -374,7 +374,7 @@ class _SalonSideMenuDrawerState extends State<SalonSideMenuDrawer> {
               color: isSelected ? null : Colors.transparent,
               borderRadius: BorderRadius.circular(14),
               border: isSelected
-                  ? Border.all(color: Color(0xFF6E4AFF).withValues(alpha: 0.2), width: 1)
+                  ? Border.all(color: const Color(0xFF6E4AFF).withValues(alpha: 0.2), width: 1)
                   : Border.all(color: Colors.transparent, width: 1),
             ),
             child: Row(

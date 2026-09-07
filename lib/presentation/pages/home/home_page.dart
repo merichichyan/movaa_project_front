@@ -14,7 +14,7 @@ import '../salons/widgets/salon_main_layout.dart';
 import '../specialists/specialist_details_page.dart';
 import '../specialists/specialist_services_page.dart';
 import '../specialists/specialists_list_page.dart';
-import '../specialists/widgets/specialist_dashboard_widget.dart';
+import '../specialists/widgets/specialist_main_layout.dart';
 import 'cubit/home_page_cubit.dart';
 import 'cubit/home_page_state.dart';
 
@@ -72,7 +72,7 @@ class _HomePageState extends State<HomePage> {
     }
 
     if (_isSpecialist) {
-      return const SpecialistDashboardWidget();
+      return const SpecialistMainLayout();
     }
 
     return BlocProvider<HomePageCubit>(

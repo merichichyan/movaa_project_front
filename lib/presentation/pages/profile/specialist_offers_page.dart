@@ -569,7 +569,7 @@ class _SpecialistOffersPageState extends State<SpecialistOffersPage> with Single
       } else {
         await sl<DioClient>().post('/offers', data: payload);
       }
-      if (mounted) {
+      if (context.mounted) {
         Navigator.pop(ctx);
         _fetchOffers();
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -581,7 +581,7 @@ class _SpecialistOffersPageState extends State<SpecialistOffersPage> with Single
       }
     } catch (e) {
       isSubmittingSetter(false);
-      if (mounted) {
+      if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text('Error saving offer: $e'),
           backgroundColor: AppColors.error,

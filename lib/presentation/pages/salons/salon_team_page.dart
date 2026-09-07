@@ -72,6 +72,35 @@ class _SalonTeamPageState extends State<SalonTeamPage> {
     }
   }
 
+  String _getBranchDisplayName(Map<String, dynamic> b, int idx) {
+    final String rawName = (b['name'] ?? b['Name'] ?? '').toString().trim();
+    final String address = (b['address'] ?? b['Address'] ?? b['street'] ?? '').toString().trim();
+
+    final String lowerName = rawName.toLowerCase();
+    if (lowerName.startsWith('մասնաճյուղ') || lowerName.startsWith('branch') || lowerName.startsWith('филиал')) {
+      return rawName;
+    }
+
+    final String salonName = _mySalonName ?? '';
+    final String lowerSalon = salonName.toLowerCase().replaceAll('սրահ', '').trim();
+    final bool isGeneric = rawName.isEmpty ||
+        lowerName == lowerSalon ||
+        (lowerSalon.length >= 3 && lowerName.contains(lowerSalon)) ||
+        lowerName.contains('արևիկ');
+
+    if (isGeneric) {
+      if (address.isNotEmpty) {
+        return _tr('Մասնաճյուղ $idx ($address)', 'Branch $idx ($address)', 'Филиал $idx ($address)');
+      }
+      return _tr('Մասնաճյուղ $idx', 'Branch $idx', 'Филиал $idx');
+    }
+
+    if (address.isNotEmpty) {
+      return _tr('Մասնաճյուղ $idx ($rawName, $address)', 'Branch $idx ($rawName, $address)', 'Филиал $idx ($rawName, $address)');
+    }
+    return _tr('Մասնաճյուղ $idx ($rawName)', 'Branch $idx ($rawName)', 'Филиал $idx ($rawName)');
+  }
+
   Future<void> _loadInitialData() async {
     setState(() => _isLoading = true);
     try {
@@ -312,9 +341,11 @@ class _SalonTeamPageState extends State<SalonTeamPage> {
                               value: null,
                               child: Text(_tr('Բոլոր մասնաճյուղերը', 'All Branches', 'Все филиалы'), overflow: TextOverflow.ellipsis),
                             ),
-                            ..._branches.map((b) {
+                            ..._branches.asMap().entries.map((entry) {
+                              final idx = entry.key + 1;
+                              final b = entry.value;
                               final id = (b['id'] ?? b['Id']).toString();
-                              final name = (b['name'] ?? b['Name'] ?? 'Branch').toString();
+                              final name = _getBranchDisplayName(b, idx);
                               return DropdownMenuItem<String>(
                                 value: id,
                                 child: Text(name, overflow: TextOverflow.ellipsis),
@@ -799,6 +830,7 @@ class _SalonTeamPageState extends State<SalonTeamPage> {
                           child: DropdownButton<String?>(
                             value: _selectedBranchId,
                             isExpanded: isNarrow,
+                            itemHeight: null,
                             icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF64748B)),
                             hint: Text(
                               _tr('Բոլոր մասնաճյուղերը', 'All Branches', 'Все филиалы'),
@@ -809,23 +841,32 @@ class _SalonTeamPageState extends State<SalonTeamPage> {
                             items: [
                               DropdownMenuItem<String?>(
                                 value: null,
-                                child: Text(
-                                  _tr('Բոլոր մասնաճյուղերը', 'All Branches', 'Все филиалы'),
-                                  style: const TextStyle(fontSize: 13),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: 4),
+                                  child: Text(
+                                    _tr('Բոլոր մասնաճյուղերը', 'All Branches', 'Все филиалы'),
+                                    style: const TextStyle(fontSize: 13),
+                                    softWrap: true,
+                                    maxLines: 2,
+                                  ),
                                 ),
                               ),
-                              ..._branches.map((b) {
+                              ..._branches.asMap().entries.map((entry) {
+                                final idx = entry.key + 1;
+                                final b = entry.value;
                                 final id = (b['id'] ?? b['Id']).toString();
-                                final name = (b['name'] ?? b['Name'] ?? 'Branch').toString();
+                                final displayName = _getBranchDisplayName(b, idx);
+
                                 return DropdownMenuItem<String?>(
                                   value: id,
-                                  child: Text(
-                                    name,
-                                    style: const TextStyle(fontSize: 13),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(vertical: 4),
+                                    child: Text(
+                                      displayName,
+                                      style: const TextStyle(fontSize: 13),
+                                      softWrap: true,
+                                      maxLines: 2,
+                                    ),
                                   ),
                                 );
                               }),
@@ -983,8 +1024,8 @@ class _SalonTeamPageState extends State<SalonTeamPage> {
         children: [
           Container(
             padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF3F0FF),
+            decoration: const BoxDecoration(
+              color: Color(0xFFF3F0FF),
               shape: BoxShape.circle,
             ),
             child: const Icon(Icons.people_outline_rounded, color: _kPrimary, size: 48),

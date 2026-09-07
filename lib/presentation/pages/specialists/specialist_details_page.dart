@@ -15,9 +15,9 @@ class SpecialistDetailsPage extends StatefulWidget {
   final Map<String, dynamic> specialist;
 
   const SpecialistDetailsPage({
-    Key? key,
+    super.key,
     required this.specialist,
-  }) : super(key: key);
+  });
 
   @override
   State<SpecialistDetailsPage> createState() => _SpecialistDetailsPageState();

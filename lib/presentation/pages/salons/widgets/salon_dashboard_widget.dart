@@ -32,8 +32,8 @@ class _SalonDashboardWidgetState extends State<SalonDashboardWidget> {
   List<Map<String, dynamic>> _specialists = [];
   List<BookingModel> _allBookings = [];
 
-  Set<String> _activeServiceNames = {};
-  Map<String, Map<String, String>> _activeServiceTranslations = {};
+  final Set<String> _activeServiceNames = {};
+  final Map<String, Map<String, String>> _activeServiceTranslations = {};
 
   @override
   void initState() {
@@ -70,6 +70,34 @@ class _SalonDashboardWidgetState extends State<SalonDashboardWidget> {
     if (lang == 'en') return en;
     if (lang == 'ru') return ru;
     return hy;
+  }
+
+  String _getBranchDisplayName(Map<String, dynamic> b, int idx) {
+    final String rawName = (b['name'] ?? b['Name'] ?? '').toString().trim();
+    final String address = (b['address'] ?? b['Address'] ?? b['street'] ?? '').toString().trim();
+
+    final String lowerName = rawName.toLowerCase();
+    if (lowerName.startsWith('մասնաճյուղ') || lowerName.startsWith('branch') || lowerName.startsWith('филиал')) {
+      return rawName;
+    }
+
+    final String lowerSalon = _salonName.toLowerCase().replaceAll('սրահ', '').trim();
+    final bool isGeneric = rawName.isEmpty ||
+        lowerName == lowerSalon ||
+        (lowerSalon.length >= 3 && lowerName.contains(lowerSalon)) ||
+        lowerName.contains('արևիկ');
+
+    if (isGeneric) {
+      if (address.isNotEmpty) {
+        return _tr('Մասնաճյուղ $idx ($address)', 'Branch $idx ($address)', 'Филиал $idx ($address)');
+      }
+      return _tr('Մասնաճյուղ $idx', 'Branch $idx', 'Филиал $idx');
+    }
+
+    if (address.isNotEmpty) {
+      return _tr('Մասնաճյուղ $idx ($rawName, $address)', 'Branch $idx ($rawName, $address)', 'Филиал $idx ($rawName, $address)');
+    }
+    return _tr('Մասնաճյուղ $idx ($rawName)', 'Branch $idx ($rawName)', 'Филиал $idx ($rawName)');
   }
 
   String _getDisplayServiceName(String rawName) {
@@ -426,6 +454,9 @@ class _SalonDashboardWidgetState extends State<SalonDashboardWidget> {
   // ── 2. FILTERS BAR (BRANCH + SPECIALIST + PERIOD) ──
   Widget _buildFiltersBar() {
     final availableSpecs = _availableSpecialistsForSelectedBranch;
+    final bool specExists = _selectedSpecialistId == 'all' ||
+        availableSpecs.any((s) => (s['id'] ?? s['Id'] ?? '').toString() == _selectedSpecialistId);
+    final String safeSpecialistId = specExists ? _selectedSpecialistId : 'all';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -454,26 +485,20 @@ class _SalonDashboardWidgetState extends State<SalonDashboardWidget> {
                   child: DropdownButton<String>(
                     value: _selectedBranchId,
                     isExpanded: true,
+                    itemHeight: null,
                     icon: const Icon(Icons.keyboard_arrow_down_rounded,
                         color: Color(0xFF6E4AFF)),
                     onChanged: (val) {
                       if (val != null) {
                         setState(() {
                           _selectedBranchId = val;
-                          if (_selectedSpecialistId != 'all') {
-                            final existsInBranch = availableSpecs
-                                .any((s) => s['id'] == _selectedSpecialistId);
-                            if (!existsInBranch) {
-                              _selectedSpecialistId = 'all';
-                            }
-                          }
+                          _selectedSpecialistId = 'all';
                         });
                       }
                     },
-                    items: [
-                      DropdownMenuItem<String>(
-                        value: 'all',
-                        child: Row(
+                    selectedItemBuilder: (context) {
+                      return [
+                        Row(
                           children: [
                             const Icon(Icons.store_rounded,
                                 size: 18, color: Color(0xFF6E4AFF)),
@@ -487,25 +512,17 @@ class _SalonDashboardWidgetState extends State<SalonDashboardWidget> {
                                     fontWeight: FontWeight.bold,
                                     color: Color(0xFF1F2937)),
                                 overflow: TextOverflow.ellipsis,
+                                maxLines: 1,
                               ),
                             ),
                           ],
                         ),
-                      ),
-                      ..._branches.map((b) {
-                        final String bId = (b['id'] ?? '').toString();
-                        final String bNameHy =
-                            (b['name'] ?? 'Մասնաճյուղ').toString();
-                        final String bNameEn =
-                            (b['nameEn'] ?? bNameHy).toString();
-                        final String bNameRu =
-                            (b['nameRu'] ?? bNameHy).toString();
-                        final String displayName =
-                            _tr(bNameHy, bNameEn, bNameRu);
+                        ..._branches.asMap().entries.map((entry) {
+                          final idx = entry.key + 1;
+                          final b = entry.value;
+                          final String displayName = _getBranchDisplayName(b, idx);
 
-                        return DropdownMenuItem<String>(
-                          value: bId,
-                          child: Row(
+                          return Row(
                             children: [
                               const Icon(Icons.location_on_rounded,
                                   size: 18, color: Color(0xFF3B82F6)),
@@ -518,9 +535,68 @@ class _SalonDashboardWidgetState extends State<SalonDashboardWidget> {
                                       fontWeight: FontWeight.w600,
                                       color: Color(0xFF1F2937)),
                                   overflow: TextOverflow.ellipsis,
+                                  maxLines: 1,
                                 ),
                               ),
                             ],
+                          );
+                        }),
+                      ];
+                    },
+                    items: [
+                      DropdownMenuItem<String>(
+                        value: 'all',
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.store_rounded,
+                                  size: 18, color: Color(0xFF6E4AFF)),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  _tr('Բոլոր մասնաճյուղերը', 'All Branches',
+                                      'Все филиалы'),
+                                  style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF1F2937)),
+                                  softWrap: true,
+                                  maxLines: 2,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      ..._branches.asMap().entries.map((entry) {
+                        final idx = entry.key + 1;
+                        final b = entry.value;
+                        final String bId = (b['id'] ?? b['Id'] ?? '').toString();
+                        final String displayName = _getBranchDisplayName(b, idx);
+
+                        return DropdownMenuItem<String>(
+                          value: bId,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.location_on_rounded,
+                                    size: 18, color: Color(0xFF3B82F6)),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    displayName,
+                                    style: const TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFF1F2937)),
+                                    softWrap: true,
+                                    maxLines: 2,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         );
                       }),
@@ -550,8 +626,9 @@ class _SalonDashboardWidgetState extends State<SalonDashboardWidget> {
                 ),
                 child: DropdownButtonHideUnderline(
                   child: DropdownButton<String>(
-                    value: _selectedSpecialistId,
+                    value: safeSpecialistId,
                     isExpanded: true,
+                    itemHeight: null,
                     icon: const Icon(Icons.keyboard_arrow_down_rounded,
                         color: Color(0xFF6E4AFF)),
                     onChanged: (val) {
@@ -559,10 +636,9 @@ class _SalonDashboardWidgetState extends State<SalonDashboardWidget> {
                         setState(() => _selectedSpecialistId = val);
                       }
                     },
-                    items: [
-                      DropdownMenuItem<String>(
-                        value: 'all',
-                        child: Row(
+                    selectedItemBuilder: (context) {
+                      return [
+                        Row(
                           children: [
                             const Icon(Icons.people_alt_rounded,
                                 size: 18, color: Color(0xFF10B981)),
@@ -576,19 +652,15 @@ class _SalonDashboardWidgetState extends State<SalonDashboardWidget> {
                                     fontWeight: FontWeight.bold,
                                     color: Color(0xFF1F2937)),
                                 overflow: TextOverflow.ellipsis,
+                                maxLines: 1,
                               ),
                             ),
                           ],
                         ),
-                      ),
-                      ...availableSpecs.map((s) {
-                        final String sId = (s['id'] ?? '').toString();
-                        final String sName =
-                            (s['name'] ?? 'Մասնագետ').toString();
-
-                        return DropdownMenuItem<String>(
-                          value: sId,
-                          child: Row(
+                        ...availableSpecs.map((s) {
+                          final String sName =
+                              (s['name'] ?? 'Մասնագետ').toString();
+                          return Row(
                             children: [
                               const Icon(Icons.content_cut_rounded,
                                   size: 18, color: Color(0xFFEC4899)),
@@ -601,9 +673,67 @@ class _SalonDashboardWidgetState extends State<SalonDashboardWidget> {
                                       fontWeight: FontWeight.w600,
                                       color: Color(0xFF1F2937)),
                                   overflow: TextOverflow.ellipsis,
+                                  maxLines: 1,
                                 ),
                               ),
                             ],
+                          );
+                        }),
+                      ];
+                    },
+                    items: [
+                      DropdownMenuItem<String>(
+                        value: 'all',
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.people_alt_rounded,
+                                  size: 18, color: Color(0xFF10B981)),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  _tr('Բոլոր մասնագետները', 'All Specialists',
+                                      'Все специалисты'),
+                                  style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF1F2937)),
+                                  softWrap: true,
+                                  maxLines: 2,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      ...availableSpecs.map((s) {
+                        final String sId = (s['id'] ?? '').toString();
+                        final String sName =
+                            (s['name'] ?? 'Մասնագետ').toString();
+
+                        return DropdownMenuItem<String>(
+                          value: sId,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.content_cut_rounded,
+                                    size: 18, color: Color(0xFFEC4899)),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    sName,
+                                    style: const TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFF1F2937)),
+                                    softWrap: true,
+                                    maxLines: 2,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         );
                       }),
