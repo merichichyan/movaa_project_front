@@ -154,9 +154,11 @@ class _SalonDashboardWidgetState extends State<SalonDashboardWidget> {
       return _specialists;
     }
     return _specialists.where((s) {
-      final bId = s['branchId']?.toString();
-      final bIds =
-          (s['branchIds'] as List?)?.map((e) => e.toString()).toList() ?? [];
+      final bId = (s['branchId'] ?? s['BranchId'] ?? s['organizationBranchId'])?.toString();
+      final bIds = ((s['branchIds'] ?? s['BranchIds']) as List?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          [];
       return bId == _selectedBranchId || bIds.contains(_selectedBranchId);
     }).toList();
   }
@@ -168,19 +170,23 @@ class _SalonDashboardWidgetState extends State<SalonDashboardWidget> {
     return _allBookings.where((b) {
       // 1. Branch Filter
       if (_selectedBranchId != 'all') {
-        final bBranchId =
-            b.rawJson['branchId'] ?? b.rawJson['SalonBranchId'] ?? '';
-        if (bBranchId.toString().isNotEmpty) {
-          if (bBranchId.toString() != _selectedBranchId) return false;
+        final bBranchId = (b.rawJson['branchId'] ??
+                b.rawJson['SalonBranchId'] ??
+                b.rawJson['BranchId'] ??
+                b.rawJson['organizationBranchId'] ??
+                '')
+            .toString();
+        if (bBranchId.isNotEmpty) {
+          if (bBranchId != _selectedBranchId) return false;
         } else {
           // Check specialist branch
           final spec = _specialists.firstWhere(
-            (s) => s['id'] == b.specialistId,
+            (s) => (s['id'] ?? s['Id'])?.toString() == b.specialistId,
             orElse: () => {},
           );
           if (spec.isNotEmpty) {
-            final specBId = spec['branchId']?.toString();
-            final specBIds = (spec['branchIds'] as List?)
+            final specBId = (spec['branchId'] ?? spec['BranchId'] ?? spec['organizationBranchId'])?.toString();
+            final specBIds = ((spec['branchIds'] ?? spec['BranchIds']) as List?)
                     ?.map((e) => e.toString())
                     .toList() ??
                 [];

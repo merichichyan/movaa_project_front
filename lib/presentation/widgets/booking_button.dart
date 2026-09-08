@@ -9,13 +9,13 @@ class BookingButton extends StatelessWidget {
   final EdgeInsetsGeometry? padding;
 
   const BookingButton({
-    Key? key,
+    super.key,
     required this.text,
     required this.onTap,
     this.icon = Icons.calendar_month_rounded,
     this.fontSize = 13.0,
     this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {

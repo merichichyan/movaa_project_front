@@ -6,6 +6,7 @@ import '../../../core/network/dio_client.dart';
 import '../../../core/l10n/app_dictionary.dart';
 import '../../../core/l10n/language_controller.dart';
 import '../../../core/services/auth_token_service.dart';
+import '../../../core/services/block_account_service.dart';
 import '../../../core/services/favorites_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../login/login_page.dart';
@@ -1357,6 +1358,186 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
+  void _showBlockedAccountsModal() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return FutureBuilder<List<String>>(
+              future: BlockAccountService.getBlockedPhones(),
+              builder: (context, snapshot) {
+                final blockedPhones = snapshot.data ?? [];
+                final isLoading = snapshot.connectionState == ConnectionState.waiting;
+
+                return Container(
+                  height: MediaQuery.of(context).size.height * 0.7,
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+                  ),
+                  child: Column(
+                    children: [
+                      const SizedBox(height: 12),
+                      Container(
+                        width: 44,
+                        height: 5,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE2E8F0),
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFEF2F2),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: const Icon(Icons.block_rounded, color: Color(0xFFEF4444), size: 24),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    _tr('Բլոկավորված Հաշիվներ', 'Blocked Accounts', 'Заблокированные аккаунты'),
+                                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
+                                  ),
+                                  Text(
+                                    _tr('Արգելաբացեք ադմինիստրատորի իրավունքով', 'Unblock accounts as admin', 'Разблокируйте аккаунты от имени админа'),
+                                    style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      const Divider(height: 1, color: Color(0xFFF1F5F9)),
+
+                      Expanded(
+                        child: isLoading
+                            ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+                            : blockedPhones.isEmpty
+                                ? Center(
+                                    child: Column(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.all(20),
+                                          decoration: const BoxDecoration(
+                                            color: Color(0xFFF1F5F9),
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: const Icon(Icons.check_circle_outline_rounded, size: 48, color: Color(0xFF10B981)),
+                                        ),
+                                        const SizedBox(height: 16),
+                                        Text(
+                                          _tr('Արգելափակված հաշիվներ չկան', 'No Blocked Accounts', 'Нет заблокированных аккаунтов'),
+                                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          _tr('Բոլոր օգտատերերն ունեն ակտիվ մուտք', 'All users have active access', 'Все пользователи имеют активный доступ'),
+                                          style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+                                        ),
+                                      ],
+                                    ),
+                                  )
+                                : ListView.separated(
+                                    padding: const EdgeInsets.all(16),
+                                    itemCount: blockedPhones.length,
+                                    separatorBuilder: (_, __) => const SizedBox(height: 12),
+                                    itemBuilder: (context, index) {
+                                      final phone = blockedPhones[index];
+                                      return Container(
+                                        padding: const EdgeInsets.all(16),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFF8FAFC),
+                                          borderRadius: BorderRadius.circular(16),
+                                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Container(
+                                              padding: const EdgeInsets.all(10),
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xFFFEF2F2),
+                                                borderRadius: BorderRadius.circular(12),
+                                              ),
+                                              child: const Icon(Icons.phone_locked_rounded, color: Color(0xFFEF4444), size: 22),
+                                            ),
+                                            const SizedBox(width: 14),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    phone,
+                                                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
+                                                  ),
+                                                  const SizedBox(height: 2),
+                                                  Text(
+                                                    _tr('Բլոկավորված (5 սխալ փորձ)', 'Blocked (5 failed attempts)', 'Заблокирован (5 ошибок)'),
+                                                    style: const TextStyle(fontSize: 12, color: Color(0xFFEF4444), fontWeight: FontWeight.w500),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            ElevatedButton.icon(
+                                              onPressed: () async {
+                                                await BlockAccountService.unblockPhone(phone);
+                                                setModalState(() {});
+                                                if (context.mounted) {
+                                                  ScaffoldMessenger.of(context).showSnackBar(
+                                                    SnackBar(
+                                                      content: Text(_tr(
+                                                        '$phone հեռախոսահամարը հաջողությամբ արգելաբացվեց',
+                                                        '$phone successfully unblocked',
+                                                        'Номер $phone успешно разблокирован',
+                                                      )),
+                                                      backgroundColor: const Color(0xFF10B981),
+                                                    ),
+                                                  );
+                                                }
+                                              },
+                                              icon: const Icon(Icons.lock_open_rounded, size: 16, color: Colors.white),
+                                              label: Text(_tr('Արգելաբացել', 'Unblock', 'Разблокировать')),
+                                              style: ElevatedButton.styleFrom(
+                                                backgroundColor: const Color(0xFF10B981),
+                                                foregroundColor: Colors.white,
+                                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                                elevation: 0,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                    },
+                                  ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            );
+          },
+        );
+      },
+    );
+  }
+
   Widget _buildMenuItem({
     required IconData icon,
     required String title,
@@ -1958,6 +2139,12 @@ class _ProfilePageState extends State<ProfilePage> {
                           icon: Icons.key_rounded,
                           title: _t('changePassword'),
                           onTap: _showChangePasswordModal,
+                        ),
+                        const Divider(height: 1, thickness: 1, color: Color(0xFFF4F4F8), indent: 68),
+                        _buildMenuItem(
+                          icon: Icons.block_rounded,
+                          title: _tr('Բլոկավորված Հաշիվներ', 'Blocked Accounts', 'Заблокированные аккаунты'),
+                          onTap: _showBlockedAccountsModal,
                         ),
                         const Divider(height: 1, thickness: 1, color: Color(0xFFF4F4F8), indent: 68),
                         _buildMenuItem(

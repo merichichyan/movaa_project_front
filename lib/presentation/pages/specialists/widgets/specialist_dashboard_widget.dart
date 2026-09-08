@@ -280,7 +280,7 @@ class _SpecialistDashboardWidgetState extends State<SpecialistDashboardWidget> {
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: Color(0xFF6E4AFF).withValues(alpha: 0.3),
+            color: const Color(0xFF6E4AFF).withValues(alpha: 0.3),
             blurRadius: 16,
             offset: const Offset(0, 8),
           ),

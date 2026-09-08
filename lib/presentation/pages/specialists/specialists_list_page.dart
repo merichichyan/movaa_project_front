@@ -151,9 +151,9 @@ class _SpecialistsListPageState extends State<SpecialistsListPage> {
             // Search & Category Header Bar
             Container(
               padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
-              decoration: BoxDecoration(
+              decoration:  const BoxDecoration(
                 color: AppColors.primary,
-                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),
+                borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
               ),
               child: Column(
                 children: [
@@ -180,7 +180,7 @@ class _SpecialistsListPageState extends State<SpecialistsListPage> {
                         Expanded(
                           child: TextField(
                             onChanged: (val) => setState(() => _searchQuery = val),
-                            style: TextStyle(fontSize: 13, color: AppColors.textPrimary, fontWeight: FontWeight.w400),
+                            style: const TextStyle(fontSize: 13, color: AppColors.textPrimary, fontWeight: FontWeight.w400),
                             decoration: InputDecoration(
                               hintText: _t('searchHint'),
                               hintStyle: TextStyle(color: Colors.grey[400], fontSize: 12),

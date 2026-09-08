@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/di/injection_container.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/l10n/language_controller.dart';
 import '../../../core/l10n/language_model.dart';
+import '../../../core/services/block_account_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../account_activation/account_activation_page.dart';
 import '../home/home_page.dart';
@@ -45,12 +47,28 @@ class _LoginPageContentState extends State<_LoginPageContent> {
     super.dispose();
   }
 
-  void _onLogin(BuildContext context) {
+  Future<int> _getFailedAttempts(String phone) => BlockAccountService.getFailedAttempts(phone);
+
+  Future<int> _incrementFailedAttempts(String phone) => BlockAccountService.recordFailedAttempt(phone);
+
+  Future<void> _resetFailedAttempts(String phone) => BlockAccountService.resetFailedAttempts(phone);
+
+  String _tr(String hy, String en, String ru) {
+    final lang = LanguageController.instance.currentLanguageCode;
+    if (lang == 'en') return en;
+    if (lang == 'ru') return ru;
+    return hy;
+  }
+
+  Future<void> _onLogin(BuildContext context) async {
     if (_formKey.currentState?.validate() ?? false) {
       final rawPhone = _emailController.text.replaceAll(' ', '').trim();
       final phone = rawPhone.startsWith('+374') ? rawPhone : '+374$rawPhone';
       final password = _passwordController.text.trim();
-      context.read<LoginPageCubit>().login(phone, password);
+
+      if (context.mounted) {
+        context.read<LoginPageCubit>().login(phone, password);
+      }
     }
   }
 
@@ -182,24 +200,49 @@ class _LoginPageContentState extends State<_LoginPageContent> {
     final isRu = l10n.locale.languageCode == 'ru';
 
     return BlocConsumer<LoginPageCubit, LoginPageState>(
-      listener: (context, state) {
+      listener: (context, state) async {
+        final rawPhone = _emailController.text.replaceAll(' ', '').trim();
+        final phone = rawPhone.startsWith('+374') ? rawPhone : '+374$rawPhone';
+
         if (state is LoginPageSuccess) {
-          Navigator.pushAndRemoveUntil(
-            context,
-            MaterialPageRoute(
-              builder: (_) => const HomePage(),
-            ),
-            (route) => false,
-          );
+          await _resetFailedAttempts(phone);
+          if (context.mounted) {
+            Navigator.pushAndRemoveUntil(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const HomePage(),
+              ),
+              (route) => false,
+            );
+          }
         } else if (state is LoginPageError) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(l10n.get(state.message)),
-              backgroundColor: AppColors.error,
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-          );
+          final msg = state.message;
+          final isBlockedError = msg.contains('արգելափակված') || msg.contains('5 անգամ') || msg.toLowerCase().contains('blocked');
+
+          if (context.mounted) {
+            if (isBlockedError) {
+              _showAdminContactDialog(
+                context,
+                l10n,
+                title: _tr('Հաշիվը բլոկավորված է', 'Account Blocked', 'Аккаунт заблокирован'),
+                message: _tr(
+                  'Ձեր հաշիվը արգելափակված է։ Խնդրում ենք կապվել ադմինիստրատորի հետ՝ +374 91 11 11 11',
+                  'Your account is blocked. Please contact administrator: +374 91 11 11 11',
+                  'Ваш аккаунт заблокирован. Пожалуйста, свяжитесь с администратором: +374 91 11 11 11',
+                ),
+              );
+            } else {
+              final displayMsg = (msg == 'invalidCredentials') ? l10n.get(msg) : msg;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(displayMsg),
+                  backgroundColor: AppColors.error,
+                  behavior: SnackBarBehavior.floating,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              );
+            }
+          }
         }
       },
       builder: (context, state) {

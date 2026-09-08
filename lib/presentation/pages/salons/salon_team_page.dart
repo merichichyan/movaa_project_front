@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/l10n/language_controller.dart';
 import '../../../../core/network/dio_client.dart';
+import '../../../../core/services/block_account_service.dart';
 import '../../../../core/services/salon_context_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/app_confirm_dialog.dart';
@@ -546,10 +547,21 @@ class _SalonTeamPageState extends State<SalonTeamPage> {
   // ── TOGGLE ACTIVE / BLOCK STATUS ──
   Future<void> _toggleSpecialistBlockStatus(Map<String, dynamic> specialist) async {
     final specId = (specialist['id'] ?? specialist['Id']).toString();
-    final isBlocked = (specialist['isBlocked'] ?? specialist['IsBlocked'] ?? false) as bool;
+    final phone = (specialist['phone'] ?? specialist['Phone'] ?? '').toString();
+    final isDbBlocked = (specialist['isBlocked'] ?? specialist['IsBlocked'] ?? false) as bool;
+    final isPhoneBlocked = phone.isNotEmpty && await BlockAccountService.isBlocked(phone);
+    final isBlocked = isDbBlocked || isPhoneBlocked;
     final newBlockedState = !isBlocked;
 
     try {
+      if (phone.isNotEmpty) {
+        if (newBlockedState) {
+          await BlockAccountService.blockPhone(phone, reason: 'Ադմինիստրատորի կողմից');
+        } else {
+          await BlockAccountService.unblockPhone(phone);
+        }
+      }
+
       await sl<DioClient>().post('/specialists/$specId/block', data: {
         'isBlocked': newBlockedState,
       });
@@ -561,8 +573,8 @@ class _SalonTeamPageState extends State<SalonTeamPage> {
           SnackBar(
             content: Text(
               newBlockedState
-                  ? _tr('Մասնագետն ապաակտիվացվեց (արգելափակվեց):', 'Specialist deactivated.', 'Специалист деактивирован.')
-                  : _tr('Մասնագետն ակտիվացվեց:', 'Specialist activated.', 'Специалист активирован.'),
+                  ? _tr('Մասնագետն ապաակտիվացվեց (արգելափակվեց)', 'Specialist deactivated.', 'Специалист деактивирован.')
+                  : _tr('Մասնագետն ակտիվացվեց (արգելաբացվեց)', 'Specialist activated.', 'Специалист активирован.'),
             ),
             backgroundColor: newBlockedState ? Colors.orange : const Color(0xFF10B981),
           ),
