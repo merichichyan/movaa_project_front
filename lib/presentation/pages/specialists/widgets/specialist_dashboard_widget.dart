@@ -421,7 +421,7 @@ class _SpecialistDashboardWidgetState extends State<SpecialistDashboardWidget> {
                     boxShadow: isSelected
                         ? [
                             BoxShadow(
-                              color: Color(0xFF6E4AFF).withValues(alpha: 0.25),
+                              color: const Color(0xFF6E4AFF).withValues(alpha: 0.25),
                               blurRadius: 10,
                               offset: const Offset(0, 4),
                             ),

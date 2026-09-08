@@ -11,10 +11,10 @@ class SpecialistsListPage extends StatefulWidget {
   final List<Map<String, dynamic>> categories;
 
   const SpecialistsListPage({
-    Key? key,
+    super.key,
     required this.specialists,
     required this.categories,
-  }) : super(key: key);
+  });
 
   @override
   State<SpecialistsListPage> createState() => _SpecialistsListPageState();
@@ -341,7 +341,7 @@ class _SpecialistsListPageState extends State<SpecialistsListPage> {
                   const SizedBox(height: 2),
                   Text(
                     jobTitleStr.isNotEmpty ? jobTitleStr : (salonName.isNotEmpty ? salonName : '—'),
-                    style: TextStyle(color: AppColors.primary, fontSize: 11, fontWeight: FontWeight.w600),
+                    style: const TextStyle(color: AppColors.primary, fontSize: 11, fontWeight: FontWeight.w600),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/di/injection_container.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/l10n/language_controller.dart';
@@ -47,9 +46,7 @@ class _LoginPageContentState extends State<_LoginPageContent> {
     super.dispose();
   }
 
-  Future<int> _getFailedAttempts(String phone) => BlockAccountService.getFailedAttempts(phone);
 
-  Future<int> _incrementFailedAttempts(String phone) => BlockAccountService.recordFailedAttempt(phone);
 
   Future<void> _resetFailedAttempts(String phone) => BlockAccountService.resetFailedAttempts(phone);
 
