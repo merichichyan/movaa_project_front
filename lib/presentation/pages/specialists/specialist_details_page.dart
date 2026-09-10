@@ -10,6 +10,8 @@ import '../../../core/l10n/app_dictionary.dart';
 import '../../../core/l10n/language_controller.dart';
 import '../../../core/services/favorites_service.dart';
 import '../../../core/errors/exceptions.dart';
+import '../../../core/network/dio_client.dart';
+import '../../../features/home/data/datasources/home_remote_datasource.dart';
 
 class SpecialistDetailsPage extends StatefulWidget {
   final Map<String, dynamic> specialist;
@@ -30,6 +32,9 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
   late Map<String, dynamic> _selectedService;
 
   List<Map<String, dynamic>> _availableServices = [];
+  Map<String, dynamic>? _fullSpecialist;
+
+  Map<String, dynamic> get _spec => _fullSpecialist ?? widget.specialist;
 
   bool _isIndependentWorkplace(String name) {
     final lower = name.toLowerCase();
@@ -82,7 +87,7 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
   }
 
   List<Map<String, dynamic>> get _workplaces {
-    final jsonStr = widget.specialist['workplacesJson']?.toString() ?? widget.specialist['WorkplacesJson']?.toString();
+    final jsonStr = _spec['workplacesJson']?.toString() ?? _spec['WorkplacesJson']?.toString();
     if (jsonStr != null && jsonStr.isNotEmpty && jsonStr != '[]') {
       try {
         final List parsed = jsonDecode(jsonStr);
@@ -97,9 +102,9 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
         }
       } catch (_) {}
     }
-    final sName = widget.specialist['salonName']?.toString() ?? widget.specialist['SalonName']?.toString();
-    final sId = widget.specialist['salonId']?.toString() ?? widget.specialist['SalonId']?.toString();
-    final wh = widget.specialist['workingHours']?.toString() ?? widget.specialist['WorkingHours']?.toString() ?? '';
+    final sName = _spec['salonName']?.toString() ?? _spec['SalonName']?.toString();
+    final sId = _spec['salonId']?.toString() ?? _spec['SalonId']?.toString();
+    final wh = _spec['workingHours']?.toString() ?? _spec['WorkingHours']?.toString() ?? '';
 
     if (sName != null && sName.isNotEmpty && sName.toLowerCase() != 'null') {
       if (sName.contains(',')) {
@@ -139,7 +144,7 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
 
   String get _currentLang => LanguageController.instance.currentLanguage.code;
 
-  String _t(String key) => AppDictionary.translate(key, _currentLang);
+  String _t(String key, {String? fallback}) => AppDictionary.translate(key, _currentLang, fallback: fallback);
 
   String _getLocalizedField(Map<String, dynamic> item, String field) {
     final lang = _currentLang;
@@ -193,11 +198,11 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
     });
 
     try {
-      final specId = widget.specialist['id']?.toString() ?? widget.specialist['Id']?.toString() ?? '';
+      final specId = _spec['id']?.toString() ?? _spec['Id']?.toString() ?? '';
       final activeWorkplace = _workplaces.isNotEmpty
           ? _workplaces[_selectedWorkplaceIndex.clamp(0, _workplaces.length - 1)]
           : null;
-      final salonId = activeWorkplace?['salonId']?.toString() ?? widget.specialist['salonId']?.toString() ?? widget.specialist['SalonId']?.toString();
+      final salonId = activeWorkplace?['salonId']?.toString() ?? _spec['salonId']?.toString() ?? _spec['SalonId']?.toString();
       final isSalonGuid = salonId != null &&
           salonId.isNotEmpty &&
           RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$').hasMatch(salonId);
@@ -247,7 +252,7 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
     final activeWorkplace = _workplaces.isNotEmpty
         ? _workplaces[_selectedWorkplaceIndex.clamp(0, _workplaces.length - 1)]
         : null;
-    final wh = activeWorkplace?['workingHours'] ?? widget.specialist['workingHours'] ?? widget.specialist['WorkingHours'];
+    final wh = activeWorkplace?['workingHours'] ?? _spec['workingHours'] ?? _spec['WorkingHours'];
 
     return BookingLogicHelper.generateDynamicTimeSlots(
       durationMinutes: duration,
@@ -257,8 +262,8 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
 
   bool _isTimeSlotAvailableForDate(String slot, DateTime date) {
     if (_availableServices.isEmpty || _selectedService.isEmpty) return false;
-    final specId = widget.specialist['id']?.toString() ?? widget.specialist['Id']?.toString();
-    final specName = widget.specialist['name']?.toString() ?? widget.specialist['Name']?.toString();
+    final specId = _spec['id']?.toString() ?? _spec['Id']?.toString();
+    final specName = _spec['name']?.toString() ?? _spec['Name']?.toString();
     final servName = (_selectedService['name'] ?? _selectedService['titleHy'] ?? _selectedService['titleEn'] ?? '').toString();
 
     return !BookingLogicHelper.isSlotOccupied(
@@ -275,16 +280,7 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
   @override
   void initState() {
     super.initState();
-    final rawServicesJson = widget.specialist['servicesJson'] ?? widget.specialist['ServicesJson'];
-    if (rawServicesJson != null && rawServicesJson.toString().trim().isNotEmpty && rawServicesJson.toString() != '[]') {
-      try {
-        final decoded = List<Map<String, dynamic>>.from(jsonDecode(rawServicesJson.toString()));
-        _availableServices = decoded;
-      } catch (_) {}
-    } else if (widget.specialist['services'] is List) {
-      _availableServices = List<Map<String, dynamic>>.from(widget.specialist['services']);
-    }
-    _selectedService = widget.specialist['selectedService'] ?? (_availableServices.isNotEmpty ? _availableServices[0] : {});
+    _initSpecialistData(_spec);
 
     // Generate dates dynamically for 90 days (3 months)
     final now = DateTime.now();
@@ -300,8 +296,73 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
       });
     }
 
-    // Load actual bookings
+    // Load actual bookings & full specialist details if missing
     _loadSpecialistBookings();
+    _fetchFullSpecialistIfNeeded();
+  }
+
+  void _initSpecialistData(Map<String, dynamic> spec) {
+    final rawServicesJson = spec['servicesJson'] ?? spec['ServicesJson'];
+    if (rawServicesJson != null && rawServicesJson.toString().trim().isNotEmpty && rawServicesJson.toString() != '[]') {
+      try {
+        final decoded = List<Map<String, dynamic>>.from(jsonDecode(rawServicesJson.toString()));
+        _availableServices = decoded;
+      } catch (_) {}
+    } else if (spec['services'] is List) {
+      _availableServices = List<Map<String, dynamic>>.from(spec['services']);
+    } else if (spec['Services'] is List) {
+      _availableServices = List<Map<String, dynamic>>.from(spec['Services']);
+    }
+    _selectedService = spec['selectedService'] ?? (_availableServices.isNotEmpty ? _availableServices[0] : {});
+  }
+
+  Future<void> _fetchFullSpecialistIfNeeded() async {
+    final specId = _spec['id']?.toString() ?? _spec['Id']?.toString() ?? '';
+    if (specId.isEmpty) return;
+
+    final hasServices = _availableServices.isNotEmpty;
+    final rawWh = _spec['workingHours'] ?? _spec['WorkingHours'];
+    final rawWp = _spec['workplacesJson'] ?? _spec['WorkplacesJson'];
+    final hasWorkHours = (rawWh != null && rawWh.toString().trim().isNotEmpty) ||
+        (rawWp != null && rawWp.toString().trim().isNotEmpty && rawWp.toString() != '[]');
+
+    if (!hasServices || !hasWorkHours) {
+      try {
+        Map<String, dynamic>? fullMap;
+        final specialists = await sl<HomeRemoteDataSource>().getSpecialists(forceRefresh: true);
+        for (final sp in specialists) {
+          if (sp.id == specId) {
+            fullMap = Map<String, dynamic>.from(sp.rawJson);
+            fullMap['id'] = sp.id;
+            fullMap['name'] = sp.name;
+            if (sp.salonId != null) fullMap['salonId'] = sp.salonId;
+            if (sp.salonName != null) fullMap['salonName'] = sp.salonName;
+            if (sp.workingHours != null) fullMap['workingHours'] = sp.workingHours;
+            if (sp.jobTitle != null) fullMap['jobTitle'] = sp.jobTitle;
+            if (sp.avatarUrl != null) fullMap['avatarUrl'] = sp.avatarUrl;
+            break;
+          }
+        }
+
+        if (fullMap == null) {
+          try {
+            final res = await sl<DioClient>().get('/specialists/$specId');
+            if (res.statusCode == 200 && res.data is Map<String, dynamic>) {
+              fullMap = res.data as Map<String, dynamic>;
+            }
+          } catch (_) {}
+        }
+
+        if (fullMap != null && mounted) {
+          setState(() {
+            _fullSpecialist = fullMap;
+            _initSpecialistData(fullMap!);
+          });
+        }
+      } catch (e) {
+        debugPrint('Error fetching full specialist details: $e');
+      }
+    }
   }
 
   int _getOrAddDateIndex(DateTime date) {
@@ -580,7 +641,59 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
       ),
     );
   }
-  void _onConfirmBooking() async {
+  Widget _buildConfirmDetailTile({
+    required IconData icon,
+    required String label,
+    required String value,
+    String? badgeText,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: AppColors.primary.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, size: 18, color: AppColors.primary),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.grey[500]),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  value,
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                ),
+              ],
+            ),
+          ),
+          if (badgeText != null)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                badgeText,
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  void _onConfirmBooking() {
     final selectedDateObj = (_dates.isNotEmpty && _selectedDateIndex >= 0 && _selectedDateIndex < _dates.length)
         ? _dates[_selectedDateIndex]
         : null;
@@ -594,8 +707,8 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
       selectedService: _selectedService,
       selectedDate: selectedDate,
       timeSlot: selectedTimeStr,
-      specialistId: widget.specialist['id']?.toString() ?? widget.specialist['Id']?.toString(),
-      specialistName: widget.specialist['name']?.toString() ?? widget.specialist['Name']?.toString(),
+      specialistId: _spec['id']?.toString() ?? _spec['Id']?.toString(),
+      specialistName: _spec['name']?.toString() ?? _spec['Name']?.toString(),
       existingBookings: _specialistBookings,
       salonBookings: _salonBookings,
     );
@@ -610,12 +723,176 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
       return;
     }
 
+    final locTitle = _getLocalizedField(_selectedService, 'title');
+    final serviceName = locTitle.isNotEmpty
+        ? locTitle
+        : (_selectedService['name'] ?? _selectedService['titleHy'] ?? _selectedService['titleEn'] ?? 'Ծառայություն').toString();
+    final price = _parsePrice(_selectedService['price'] ?? _selectedService['Price']);
+    final activeWorkplace = _workplaces.isNotEmpty
+        ? _workplaces[_selectedWorkplaceIndex.clamp(0, _workplaces.length - 1)]
+        : null;
+
+    final locSalonName = _getLocalizedField(_spec, 'salonName');
+    final salonName = activeWorkplace?['salonName']?.toString() ??
+        (locSalonName.isNotEmpty
+            ? locSalonName
+            : (_spec['salonName']?.toString() ?? _spec['SalonName']?.toString() ?? 'Անհատ'));
+    final specName = _getLocalizedField(_spec, 'name').isNotEmpty
+        ? _getLocalizedField(_spec, 'name')
+        : (_spec['name']?.toString() ?? 'Specialist');
+    final selectedDateStr = '${selectedDateObj['day']} ${selectedDateObj['num']}';
+
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        child: Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(28),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Header Row
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withOpacity(0.12),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(Icons.event_available_rounded, color: AppColors.primary, size: 24),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _t('confirmBookingTitle', fallback: 'Հաստատել ամրագրումը'),
+                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Խնդրում ենք ստուգել ամրագրման տվյալները',
+                          style: TextStyle(fontSize: 12, color: Colors.grey[600], fontWeight: FontWeight.w500),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+
+              // Details Summary Card
+              Container(
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8F9FE),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: const Color(0xFFEDEFF8)),
+                ),
+                child: Column(
+                  children: [
+                    _buildConfirmDetailTile(
+                      icon: Icons.person_rounded,
+                      label: 'Մասնագետ',
+                      value: specName,
+                    ),
+                    const Divider(height: 1, indent: 48, endIndent: 12, color: Color(0xFFEBECEF)),
+                    _buildConfirmDetailTile(
+                      icon: Icons.storefront_rounded,
+                      label: 'Սրահ / Աշխատավայր',
+                      value: salonName,
+                    ),
+                    const Divider(height: 1, indent: 48, endIndent: 12, color: Color(0xFFEBECEF)),
+                    _buildConfirmDetailTile(
+                      icon: Icons.content_cut_rounded,
+                      label: 'Ծառայություն',
+                      value: serviceName,
+                      badgeText: '${price.toInt()} ֏',
+                    ),
+                    const Divider(height: 1, indent: 48, endIndent: 12, color: Color(0xFFEBECEF)),
+                    _buildConfirmDetailTile(
+                      icon: Icons.calendar_month_rounded,
+                      label: 'Օր և Ժամ',
+                      value: '$selectedDateStr • $selectedTimeStr',
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
+
+              // Action Buttons Side-by-Side
+              Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 48,
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        style: OutlinedButton.styleFrom(
+                          side: BorderSide(color: Colors.grey[300]!),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          backgroundColor: const Color(0xFFF3F4F6),
+                        ),
+                        child: Text(
+                          _t('cancel', fallback: 'Չեղարկել'),
+                          style: TextStyle(color: Colors.grey[700], fontWeight: FontWeight.bold, fontSize: 14),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: SizedBox(
+                      height: 48,
+                      child: ElevatedButton(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _processBookingSubmission(
+                            selectedDate: selectedDate,
+                            selectedTimeStr: selectedTimeStr,
+                            selectedDateObj: selectedDateObj,
+                          );
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          elevation: 3,
+                          shadowColor: AppColors.primary.withOpacity(0.4),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                        child: Text(
+                          _t('confirm', fallback: 'Հաստատել'),
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _processBookingSubmission({
+    required DateTime selectedDate,
+    required String selectedTimeStr,
+    required Map<String, dynamic> selectedDateObj,
+  }) async {
     setState(() {
       _isBooking = true;
     });
 
     try {
-      final rawSpecId = widget.specialist['id']?.toString() ?? widget.specialist['Id']?.toString() ?? '';
+      final rawSpecId = _spec['id']?.toString() ?? _spec['Id']?.toString() ?? '';
       String specId = rawSpecId;
       final isGuid = RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$').hasMatch(specId);
       if (!isGuid) {
@@ -635,21 +912,21 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
           ? _workplaces[_selectedWorkplaceIndex.clamp(0, _workplaces.length - 1)]
           : null;
 
-      String? salonId = activeWorkplace?['salonId']?.toString() ?? widget.specialist['salonId']?.toString() ?? widget.specialist['SalonId']?.toString();
+      String? salonId = activeWorkplace?['salonId']?.toString() ?? _spec['salonId']?.toString() ?? _spec['SalonId']?.toString();
       if (salonId != null && salonId.isNotEmpty) {
         final isSalonGuid = RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$').hasMatch(salonId);
         if (!isSalonGuid) salonId = null;
       } else {
         salonId = null;
       }
-      final locSalonName = _getLocalizedField(widget.specialist, 'salonName');
+      final locSalonName = _getLocalizedField(_spec, 'salonName');
       final salonName = activeWorkplace?['salonName']?.toString() ??
           (locSalonName.isNotEmpty
               ? locSalonName
-              : (widget.specialist['salonName']?.toString() ?? widget.specialist['SalonName']?.toString() ?? 'Անհատ'));
-      final specName = _getLocalizedField(widget.specialist, 'name').isNotEmpty
-          ? _getLocalizedField(widget.specialist, 'name')
-          : (widget.specialist['name']?.toString() ?? 'Specialist');
+              : (_spec['salonName']?.toString() ?? _spec['SalonName']?.toString() ?? 'Անհատ'));
+      final specName = _getLocalizedField(_spec, 'name').isNotEmpty
+          ? _getLocalizedField(_spec, 'name')
+          : (_spec['name']?.toString() ?? 'Specialist');
 
       final serviceId = _selectedService['id']?.toString() ?? _selectedService['Id']?.toString() ?? serviceName;
 
@@ -704,20 +981,43 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                height: 44,
-                child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    Navigator.pop(context);
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        setState(() {
+                          _selectedTimeIndex = -1;
+                        });
+                      },
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: AppColors.primary),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      child: const Text(
+                        'Ամրագրել ևս մեկը',
+                        style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 12),
+                      ),
+                    ),
                   ),
-                  child: const Text('OK', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        Navigator.pop(context);
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      child: const Text('OK', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -750,11 +1050,11 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
 
   @override
   Widget build(BuildContext context) {
-    String name = _getLocalizedField(widget.specialist, 'name');
-    if (name.isEmpty) name = widget.specialist['name']?.toString() ?? 'Anna Harutyunyan';
+    String name = _getLocalizedField(_spec, 'name');
+    if (name.isEmpty) name = _spec['name']?.toString() ?? 'Anna Harutyunyan';
 
-    String jobTitleStr = _getLocalizedField(widget.specialist, 'jobTitle');
-    if (jobTitleStr.isEmpty) jobTitleStr = widget.specialist['jobTitle']?.toString() ?? 'Hair stylist';
+    String jobTitleStr = _getLocalizedField(_spec, 'jobTitle');
+    if (jobTitleStr.isEmpty) jobTitleStr = _spec['jobTitle']?.toString() ?? 'Hair stylist';
 
     final serviceTitle = _currentLang == 'en'
         ? (_selectedService['titleEn'] ?? _selectedService['titleHy'])
@@ -806,7 +1106,7 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
                       ),
                       child: Row(
                         children: [
-                          _buildAvatar(widget.specialist['avatarUrl'], width: 60, height: 60),
+                          _buildAvatar(_spec['avatarUrl'], width: 60, height: 60),
                           const SizedBox(width: 14),
                           Expanded(
                             child: Column(
@@ -821,17 +1121,6 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
                                   jobTitleStr,
                                   style: TextStyle(color: Colors.grey[600], fontSize: 12, fontWeight: FontWeight.w500),
                                 ),
-                                const SizedBox(height: 4),
-                                Row(
-                                  children: [
-                                    const Icon(Icons.star_rounded, color: Colors.amber, size: 16),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      '${widget.specialist['rating'] ?? 5.0}',
-                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: AppColors.textPrimary),
-                                    ),
-                                  ],
-                                ),
                               ],
                             ),
                           ),
@@ -839,14 +1128,14 @@ class _SpecialistDetailsPageState extends State<SpecialistDetailsPage> {
                           AnimatedBuilder(
                             animation: FavoritesService.instance,
                             builder: (context, _) {
-                              final isFav = FavoritesService.instance.isSpecialistFavorite(widget.specialist['id'].toString());
+                              final isFav = FavoritesService.instance.isSpecialistFavorite((_spec['id'] ?? _spec['Id'] ?? '').toString());
                               return IconButton(
                                 icon: Icon(
                                   isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
                                   color: isFav ? Colors.red : Colors.grey[400],
                                   size: 24,
                                 ),
-                                onPressed: () => FavoritesService.instance.toggleSpecialistFavorite(widget.specialist['id'].toString()),
+                                onPressed: () => FavoritesService.instance.toggleSpecialistFavorite((_spec['id'] ?? _spec['Id'] ?? '').toString()),
                               );
                             },
                           ),

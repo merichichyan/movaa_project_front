@@ -12,6 +12,7 @@ import '../../../features/home/data/models/booking_model.dart';
 import '../../../features/home/data/models/specialist_model.dart';
 import '../../widgets/booking/booking_logic_helper.dart';
 import '../../widgets/booking/unified_booking_selector.dart';
+import '../specialists/specialist_details_page.dart';
 
 class MyBookingsPage extends StatefulWidget {
   const MyBookingsPage({super.key});
@@ -25,7 +26,7 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
   List<BookingModel> _bookings = [];
   int _selectedTab =
       0; // 0: All, 1: Today, 2: Upcoming, 3: Completed, 4: Cancelled
-  String _sortBy = 'date_desc'; // 'date_desc', 'date_asc', 'price_desc'
+  String _sortBy = 'date_asc'; // 'date_asc', 'date_desc', 'price_desc'
   bool _isSpecialist = false;
   bool _isSalon = false;
   String? _mySalonId;
@@ -296,6 +297,36 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
     }
   }
 
+  void _rebookSpecialist(BookingModel b) {
+    Map<String, dynamic>? fullSpec;
+    if (_salonSpecialists.isNotEmpty) {
+      final match = _salonSpecialists.firstWhere(
+        (s) => (s['id'] ?? s['Id'])?.toString() == b.specialistId,
+        orElse: () => {},
+      );
+      if (match.isNotEmpty) {
+        fullSpec = match;
+      }
+    }
+
+    final Map<String, dynamic> spMap = fullSpec ?? {
+      'id': b.specialistId,
+      'Id': b.specialistId,
+      'name': b.specialistName,
+      'Name': b.specialistName,
+      'salonId': b.salonId,
+      'SalonId': b.salonId,
+      'salonName': b.salonName,
+      'SalonName': b.salonName,
+    };
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SpecialistDetailsPage(specialist: spMap),
+      ),
+    );
+  }
+
   // Helper categorization methods
   bool _isCancelled(BookingModel b) {
     return b.isNoShow || b.status.toLowerCase() == 'cancelled';
@@ -446,18 +477,22 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
       result = result.where((b) => _isCancelled(b)).toList();
     }
 
-    // 5. Sorting (Newest date & created time first by default)
-    if (_sortBy == 'date_desc') {
-      result.sort((a, b) {
-        final dateCmp = b.bookingDate.compareTo(a.bookingDate);
-        if (dateCmp != 0) return dateCmp;
-        return b.createdAt.compareTo(a.createdAt);
-      });
-    } else if (_sortBy == 'date_asc') {
+    // 5. Sorting (Closest date & time slot first by default)
+    if (_sortBy == 'date_asc') {
       result.sort((a, b) {
         final dateCmp = a.bookingDate.compareTo(b.bookingDate);
         if (dateCmp != 0) return dateCmp;
+        final timeCmp = a.timeSlot.compareTo(b.timeSlot);
+        if (timeCmp != 0) return timeCmp;
         return a.createdAt.compareTo(b.createdAt);
+      });
+    } else if (_sortBy == 'date_desc') {
+      result.sort((a, b) {
+        final dateCmp = b.bookingDate.compareTo(a.bookingDate);
+        if (dateCmp != 0) return dateCmp;
+        final timeCmp = b.timeSlot.compareTo(a.timeSlot);
+        if (timeCmp != 0) return timeCmp;
+        return b.createdAt.compareTo(a.createdAt);
       });
     } else if (_sortBy == 'price_desc') {
       result.sort((a, b) => b.price.compareTo(a.price));
@@ -1599,33 +1634,57 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
                     DateTime(bDateLocal.year, bDateLocal.month, bDateLocal.day);
                 final isPastBooking = bDay.isBefore(today);
 
-                if (isCompletedOrCancelled || isPastBooking) {
-                  return const SizedBox.shrink();
-                }
-
                 return Row(
                   children: [
-                    if (_isSalon || _isSpecialist) ...[
+                    if (!isCompletedOrCancelled && !isPastBooking) ...[
+                      if (_isSalon || _isSpecialist) ...[
+                        Expanded(
+                          child: SizedBox(
+                            height: 44,
+                            child: OutlinedButton.icon(
+                              onPressed: () =>
+                                  _showAddEditBookingModal(booking: b),
+                              icon: const Icon(Icons.edit_rounded,
+                                  size: 16, color: Color(0xFF6E4AFF)),
+                              label: Text(
+                                _tr('Խմբագրել', 'Edit', 'Изменить'),
+                                style: const TextStyle(
+                                    color: Color(0xFF6E4AFF),
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 13),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(0, 44),
+                                side: const BorderSide(color: Color(0xFF6E4AFF)),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14)),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
                       Expanded(
                         child: SizedBox(
                           height: 44,
-                          child: OutlinedButton.icon(
-                            onPressed: () =>
-                                _showAddEditBookingModal(booking: b),
-                            icon: const Icon(Icons.edit_rounded,
-                                size: 16, color: Color(0xFF6E4AFF)),
+                          child: TextButton.icon(
+                            onPressed: () => _confirmCancelBooking(b.id),
+                            icon: const Icon(Icons.cancel_outlined,
+                                size: 16, color: Color(0xFFEF4444)),
                             label: Text(
-                              _tr('Խմբագրել', 'Edit', 'Изменить'),
+                              _tr('Չեղարկել', 'Cancel', 'Отменить'),
                               style: const TextStyle(
-                                  color: Color(0xFF6E4AFF),
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 13),
+                                color: Color(0xFFEF4444),
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                              ),
                             ),
-                            style: OutlinedButton.styleFrom(
+                            style: TextButton.styleFrom(
+                              backgroundColor: const Color(0xFFFEE2E2),
                               minimumSize: const Size(0, 44),
-                              side: const BorderSide(color: Color(0xFF6E4AFF)),
                               shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14)),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
                             ),
                           ),
                         ),
@@ -1635,20 +1694,21 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
                     Expanded(
                       child: SizedBox(
                         height: 44,
-                        child: TextButton.icon(
-                          onPressed: () => _confirmCancelBooking(b.id),
-                          icon: const Icon(Icons.cancel_outlined,
-                              size: 16, color: Color(0xFFEF4444)),
+                        child: ElevatedButton.icon(
+                          onPressed: () => _rebookSpecialist(b),
+                          icon: const Icon(Icons.calendar_month_rounded,
+                              size: 16, color: Colors.white),
                           label: Text(
-                            _tr('Չեղարկել', 'Cancel', 'Отменить'),
+                            _tr('Ամրագրել կրկին', 'Book Again', 'Записаться снова'),
                             style: const TextStyle(
-                              color: Color(0xFFEF4444),
+                              color: Colors.white,
                               fontWeight: FontWeight.bold,
                               fontSize: 13,
                             ),
                           ),
-                          style: TextButton.styleFrom(
-                            backgroundColor: const Color(0xFFFEE2E2),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF6E4AFF),
+                            elevation: 0,
                             minimumSize: const Size(0, 44),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),

@@ -445,6 +445,16 @@ class AppDictionary {
       'en': 'Cancelled',
       'ru': 'Отменено',
     },
+    'confirmBookingTitle': {
+      'hy': 'Հաստատել ամրագրումը',
+      'en': 'Confirm Booking',
+      'ru': 'Подтвердить запись',
+    },
+    'confirm': {
+      'hy': 'Հաստատել',
+      'en': 'Confirm',
+      'ru': 'Подтвердить',
+    },
   };
 
   static String getLocalizedText(
@@ -507,8 +517,8 @@ class AppDictionary {
     }
   }
 
-  static String translate(String key, String langCode) {
-    if (key.trim().isEmpty) return key;
+  static String translate(String key, String langCode, {String? fallback}) {
+    if (key.trim().isEmpty) return fallback ?? key;
     final trimmedKey = key.trim().toLowerCase();
 
     for (final entry in translations.entries) {
@@ -519,7 +529,8 @@ class AppDictionary {
       final ru = (map['ru'] ?? '').toLowerCase();
 
       if (k == trimmedKey || hy == trimmedKey || en == trimmedKey || ru == trimmedKey) {
-        return map[langCode] ?? map['hy'] ?? key;
+        final translated = map[langCode] ?? map['hy'];
+        if (translated != null && translated.isNotEmpty) return translated;
       }
     }
 
@@ -534,7 +545,7 @@ class AppDictionary {
       }
     }
 
-    return key;
+    return fallback ?? key;
   }
 
   static String localizeWorkingHours(String? rawHours, String langCode) {

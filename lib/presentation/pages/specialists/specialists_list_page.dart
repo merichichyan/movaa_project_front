@@ -26,7 +26,7 @@ class _SpecialistsListPageState extends State<SpecialistsListPage> {
 
   String get _currentLang => LanguageController.instance.currentLanguage.code;
 
-  String _t(String key) => AppDictionary.translate(key, _currentLang);
+  String _t(String key, {String? fallback}) => AppDictionary.translate(key, _currentLang, fallback: fallback);
 
   String _getLocalizedField(Map<String, dynamic> item, String field) {
     final lang = _currentLang;
@@ -345,28 +345,15 @@ class _SpecialistsListPageState extends State<SpecialistsListPage> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      const Icon(Icons.star_rounded, color: Colors.amber, size: 13),
-                      const SizedBox(width: 3),
-                      Text(
-                        '${sp['rating'] ?? 5.0}',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11),
-                      ),
-                      if (salonName.isNotEmpty && jobTitleStr.isNotEmpty) ...[
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            '• $salonName',
-                            style: TextStyle(color: Colors.grey[600], fontSize: 10),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+                  if (salonName.isNotEmpty && jobTitleStr.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      salonName,
+                      style: TextStyle(color: Colors.grey[600], fontSize: 10),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
                 ],
               ),
             ),

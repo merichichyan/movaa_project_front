@@ -129,8 +129,8 @@ class _HomePageContentState extends State<_HomePageContent> {
   String get _currentLang => LanguageController.instance.value.languageCode;
 
   // CLEAN ARCHITECTURE TRILINGUAL LOCALIZATION DICTIONARY
-  String _t(String key) {
-    return AppDictionary.translate(key, _currentLang);
+  String _t(String key, {String? fallback}) {
+    return AppDictionary.translate(key, _currentLang, fallback: fallback);
   }
 
   String _getLocalizedField(Map<String, dynamic> item, String field) {
@@ -393,7 +393,9 @@ class _HomePageContentState extends State<_HomePageContent> {
                   }
 
                   return SafeArea(
-                    child: Center(
+                    top: loadedState.currentNavIndex != 0,
+                    child: Align(
+                      alignment: Alignment.topCenter,
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 1200),
                         child: bodyWidget,
@@ -610,8 +612,10 @@ class _HomePageContentState extends State<_HomePageContent> {
       );
     }
 
+    final topInset = MediaQuery.of(context).padding.top;
+
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+      padding: EdgeInsets.fromLTRB(16, topInset > 0 ? topInset + 8 : 16, 16, 16),
       decoration: const BoxDecoration(
         color: AppColors.primary,
         borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
@@ -795,7 +799,7 @@ class _HomePageContentState extends State<_HomePageContent> {
               ],
             ),
             Padding(
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -809,40 +813,15 @@ class _HomePageContentState extends State<_HomePageContent> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 3),
-                  if (category.isNotEmpty)
+                  if (address.isNotEmpty) ...[
+                    const SizedBox(height: 4),
                     Text(
-                      category,
-                      style: const TextStyle(
-                        color: AppColors.primary,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      address,
+                      style: const TextStyle(color: Colors.grey, fontSize: 11),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                  const SizedBox(height: 3),
-                  Row(
-                    children: [
-                      const Icon(Icons.star_rounded, color: Colors.amber, size: 13),
-                      const SizedBox(width: 3),
-                      Text(
-                        '${salon['rating'] ?? 5.0}',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11),
-                      ),
-                      if (address.isNotEmpty) ...[
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            '• $address',
-                            style: const TextStyle(color: Colors.grey, fontSize: 10),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+                  ],
                 ],
               ),
             ),
@@ -1098,12 +1077,6 @@ class _HomePageContentState extends State<_HomePageContent> {
                     salonName,
                     style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textPrimary),
                   ),
-                  const SizedBox(height: 3),
-                  if (category.isNotEmpty)
-                    Text(
-                      category,
-                      style: const TextStyle(color: AppColors.primary, fontSize: 11, fontWeight: FontWeight.w600),
-                    ),
                   if (address.isNotEmpty)
                     Text(
                       address,

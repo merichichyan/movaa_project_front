@@ -66,7 +66,7 @@ class _SpecialistOffersPageState extends State<SpecialistOffersPage> with Single
   late AnimationController _fabAnim;
 
   String get _currentLang => LanguageController.instance.currentLanguage.code;
-  String _t(String key) => AppDictionary.translate(key, _currentLang);
+  String _t(String key, {String? fallback}) => AppDictionary.translate(key, _currentLang, fallback: fallback);
 
   String _tr(String hy, String en, String ru) {
     final lang = _currentLang.toLowerCase();
