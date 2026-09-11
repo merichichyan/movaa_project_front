@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../../core/l10n/language_controller.dart';
 import '../../../core/l10n/language_model.dart';
@@ -7,6 +8,7 @@ import '../../../core/services/auth_token_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../widgets/logo_widget.dart';
 import '../home/home_page.dart';
+import '../login/login_page.dart';
 import '../onboarding/onboarding_page.dart';
 
 class SplashPage extends StatefulWidget {
@@ -58,7 +60,14 @@ class _SplashPageState extends State<SplashPage>
     final isLogged = await AuthTokenService.isLoggedIn();
     if (!mounted) return;
 
-    final targetPage = isLogged ? const HomePage() : const OnboardingPage();
+    final Widget targetPage;
+    if (isLogged) {
+      targetPage = const HomePage();
+    } else if (kIsWeb) {
+      targetPage = const LoginPage();
+    } else {
+      targetPage = const OnboardingPage();
+    }
 
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(

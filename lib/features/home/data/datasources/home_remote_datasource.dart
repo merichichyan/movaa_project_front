@@ -40,10 +40,11 @@ class HomeRemoteDataSourceImpl implements HomeRemoteDataSource {
       return _cachedSalons!;
     }
     try {
-      final response = await dioClient.get('${AppEnvironment.apiBaseUrl}/salons');
+      final response = await dioClient.get('${AppEnvironment.apiBaseUrl}/salons?activeOnly=true');
       if (response.data is List) {
         _cachedSalons = (response.data as List)
             .map((item) => SalonModel.fromJson(item as Map<String, dynamic>))
+            .where((s) => s.isActivated && !s.isBlocked)
             .toList();
         _lastSalonsFetch = DateTime.now();
         return _cachedSalons!;
@@ -64,6 +65,7 @@ class HomeRemoteDataSourceImpl implements HomeRemoteDataSource {
       if (response.data is List) {
         _cachedSpecialists = (response.data as List)
             .map((item) => SpecialistModel.fromJson(item as Map<String, dynamic>))
+            .where((sp) => sp.isActivated && !sp.isBlocked)
             .toList();
         _lastSpecialistsFetch = DateTime.now();
         return _cachedSpecialists!;

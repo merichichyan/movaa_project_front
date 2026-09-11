@@ -53,6 +53,9 @@ class SpecialistEntity extends Equatable {
     this.rawJson = const {},
   });
 
+  bool get isBlocked => rawJson['isBlocked'] == true || rawJson['IsBlocked'] == true;
+  bool get isActivated => rawJson['isActivated'] == true || rawJson['IsActivated'] == true;
+
   String get workplacesJson => rawJson['workplacesJson']?.toString() ?? rawJson['WorkplacesJson']?.toString() ?? '[]';
 
   String get additionalPhonesJson => rawJson['additionalPhonesJson']?.toString() ?? rawJson['AdditionalPhonesJson']?.toString() ?? '[]';

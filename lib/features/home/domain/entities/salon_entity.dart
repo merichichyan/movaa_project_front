@@ -28,6 +28,8 @@ class SalonEntity extends Equatable {
   final Map<String, dynamic> rawJson;
 
   String? get phoneNumber => phone;
+  bool get isBlocked => rawJson['isBlocked'] == true || rawJson['IsBlocked'] == true;
+  bool get isActivated => rawJson['isActivated'] == true || rawJson['IsActivated'] == true;
   String? get ownerPhoneNumber =>
       rawJson['ownerPhoneNumber']?.toString() ??
       rawJson['ownerPhone']?.toString() ??

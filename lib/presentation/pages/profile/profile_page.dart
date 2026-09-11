@@ -2142,12 +2142,6 @@ class _ProfilePageState extends State<ProfilePage> {
                         ),
                         const Divider(height: 1, thickness: 1, color: Color(0xFFF4F4F8), indent: 68),
                         _buildMenuItem(
-                          icon: Icons.block_rounded,
-                          title: _tr('Բլոկավորված Հաշիվներ', 'Blocked Accounts', 'Заблокированные аккаунты'),
-                          onTap: _showBlockedAccountsModal,
-                        ),
-                        const Divider(height: 1, thickness: 1, color: Color(0xFFF4F4F8), indent: 68),
-                        _buildMenuItem(
                           icon: Icons.lock_outline_rounded,
                           title: _t('privacyAndSecurity'),
                           onTap: () {

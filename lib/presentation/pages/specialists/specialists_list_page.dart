@@ -98,6 +98,9 @@ class _SpecialistsListPageState extends State<SpecialistsListPage> {
   List<dynamic> _getFilteredSpecialists() {
     return widget.specialists.where((sp) {
       if (sp['isActive'] == false || sp['IsActive'] == false) return false;
+      final isAct = sp['isActivated'] == true || sp['IsActivated'] == true;
+      final isBlk = sp['isBlocked'] == true || sp['IsBlocked'] == true;
+      if (!isAct || isBlk) return false;
 
       final name = _getLocalizedField(sp, 'name').toLowerCase();
       final jobTitle = _getLocalizedField(sp, 'jobTitle').toLowerCase();

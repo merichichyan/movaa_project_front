@@ -226,6 +226,11 @@ class _HomePageContentState extends State<_HomePageContent> {
     String searchQuery,
   ) {
     return salons.where((s) {
+      if (s is Map) {
+        final isAct = s['isActivated'] == true || s['IsActivated'] == true;
+        final isBlk = s['isBlocked'] == true || s['IsBlocked'] == true;
+        if (!isAct || isBlk) return false;
+      }
       final name = (s['name'] ?? '').toString().toLowerCase();
       final query = searchQuery.trim().toLowerCase();
       final matchesQuery = query.isEmpty || name.contains(query);
@@ -261,6 +266,11 @@ class _HomePageContentState extends State<_HomePageContent> {
     String searchQuery,
   ) {
     return specialists.where((sp) {
+      if (sp is Map) {
+        final isAct = sp['isActivated'] == true || sp['IsActivated'] == true;
+        final isBlk = sp['isBlocked'] == true || sp['IsBlocked'] == true;
+        if (!isAct || isBlk) return false;
+      }
       final name = (sp['name'] ?? '').toString().toLowerCase();
       final query = searchQuery.trim().toLowerCase();
       final matchesQuery = query.isEmpty || name.contains(query);
@@ -737,7 +747,6 @@ class _HomePageContentState extends State<_HomePageContent> {
     final String name = _getLocalizedField(salon, 'name');
     final String salonName = name.isNotEmpty ? name : (salon['name']?.toString() ?? 'Salon');
     final String address = salon['address']?.toString() ?? salon['location']?.toString() ?? '';
-    final String category = salon['category']?.toString() ?? '';
     final String image = salon['logoUrl']?.toString() ?? salon['imageUrl']?.toString() ?? salon['image']?.toString() ?? '';
     final String salonId = salon['id']?.toString() ?? '';
     final bool isFav = FavoritesService.instance.isSalonFavorite(salonId);
@@ -1036,7 +1045,6 @@ class _HomePageContentState extends State<_HomePageContent> {
     final String name = _getLocalizedField(salon, 'name');
     final String salonName = name.isNotEmpty ? name : (salon['name']?.toString() ?? 'Salon');
     final String address = salon['address']?.toString() ?? salon['location']?.toString() ?? '';
-    final String category = salon['category']?.toString() ?? '';
     final String image = salon['logoUrl']?.toString() ?? salon['imageUrl']?.toString() ?? salon['image']?.toString() ?? '';
     final String salonId = salon['id']?.toString() ?? '';
 
