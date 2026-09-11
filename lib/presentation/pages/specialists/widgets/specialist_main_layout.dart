@@ -219,21 +219,19 @@ class _SpecialistMainLayoutState extends State<SpecialistMainLayout> {
       body: SafeArea(
         child: _buildBody(),
       ),
-      bottomNavigationBar: isMobile
-          ? BottomNavigationBar(
-              currentIndex: _selectedIndex,
-              onTap: (index) => setState(() => _selectedIndex = index),
-              selectedItemColor: AppColors.primary,
-              unselectedItemColor: Colors.grey,
-              type: BottomNavigationBarType.fixed,
-              items: [
-                BottomNavigationBarItem(icon: const Icon(Icons.grid_view_rounded), label: _tr('Գլխավոր', 'Home', 'Главная')),
-                BottomNavigationBarItem(icon: const Icon(Icons.calendar_month_rounded), label: _tr('Ժամադրումներ', 'Bookings', 'Записи')),
-                BottomNavigationBarItem(icon: const Icon(Icons.local_offer_rounded), label: _tr('Զեղչեր', 'Offers', 'Скидки')),
-                BottomNavigationBarItem(icon: const Icon(Icons.person_outline_rounded), label: _tr('Պրոֆիլ', 'Profile', 'Профиль')),
-              ],
-            )
-          : null,
+      bottomNavigationBar: BottomNavigationBar(
+        currentIndex: _selectedIndex,
+        onTap: (index) => setState(() => _selectedIndex = index),
+        selectedItemColor: AppColors.primary,
+        unselectedItemColor: Colors.grey,
+        type: BottomNavigationBarType.fixed,
+        items: [
+          BottomNavigationBarItem(icon: const Icon(Icons.grid_view_rounded), label: _tr('Գլխավոր', 'Home', 'Главная')),
+          BottomNavigationBarItem(icon: const Icon(Icons.calendar_month_rounded), label: _tr('Ժամադրումներ', 'Bookings', 'Записи')),
+          BottomNavigationBarItem(icon: const Icon(Icons.local_offer_rounded), label: _tr('Զեղչեր', 'Offers', 'Скидки')),
+          BottomNavigationBarItem(icon: const Icon(Icons.person_outline_rounded), label: _tr('Պրոֆիլ', 'Profile', 'Профиль')),
+        ],
+      ),
     );
   }
 }

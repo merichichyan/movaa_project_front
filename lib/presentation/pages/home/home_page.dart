@@ -404,17 +404,11 @@ class _HomePageContentState extends State<_HomePageContent> {
 
                   return SafeArea(
                     top: loadedState.currentNavIndex != 0,
-                    child: Align(
-                      alignment: Alignment.topCenter,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 1200),
-                        child: bodyWidget,
-                      ),
-                    ),
+                    child: bodyWidget,
                   );
                 },
               ),
-              bottomNavigationBar: (MediaQuery.of(context).size.width < 1024 && !_isSalon)
+              bottomNavigationBar: !_isSalon
                   ? () {
                       final List<BottomNavigationBarItem> items;
                       if (_isSalon) {
